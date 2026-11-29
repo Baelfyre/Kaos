@@ -346,6 +346,58 @@ def _run_text(args: list[str], *, cwd: Path | None = None, timeout: int = 30) ->
     return (completed.stdout or "").strip()
 
 
+_READ_ONLY_HOST_CONFIG_ARGS = (
+    "-c",
+    'web_search="disabled"',
+    "-c",
+    'approval_policy="never"',
+    "-c",
+    'sandbox_mode="read-only"',
+    "-c",
+    "agents.enabled=false",
+)
+
+
+def _verify_no_effective_mcp_servers(
+    command_prefix: tuple[str, ...],
+    *,
+    cwd: Path,
+    command_runner: CommandRunner,
+) -> None:
+    """Fail closed unless Codex reports an empty effective MCP roster."""
+    command = [
+        *command_prefix,
+        *_READ_ONLY_HOST_CONFIG_ARGS,
+        "mcp",
+        "list",
+        "--json",
+    ]
+    try:
+        output = command_runner(command, cwd=cwd, timeout=20)
+    except Exception:
+        raise CodexAppServerError(
+            "effective Codex MCP server inventory is unavailable; refusing host execution"
+        ) from None
+    if not isinstance(output, str):
+        raise CodexAppServerError(
+            "effective Codex MCP server inventory is malformed; refusing host execution"
+        )
+    try:
+        servers = json.loads(output)
+    except (TypeError, ValueError):
+        raise CodexAppServerError(
+            "effective Codex MCP server inventory is malformed; refusing host execution"
+        ) from None
+    if not isinstance(servers, list):
+        raise CodexAppServerError(
+            "effective Codex MCP server inventory is malformed; refusing host execution"
+        )
+    if servers:
+        raise CodexAppServerError(
+            "effective Codex MCP server inventory is not empty; refusing host execution"
+        )
+
+
 def _run_git_bytes(root: Path, *args: str) -> bytes:
     env = os.environ.copy()
     env["GIT_OPTIONAL_LOCKS"] = "0"
@@ -1180,22 +1232,14 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 timeout=20,
             )
             self._last_host_version = version[:300]
+            _verify_no_effective_mcp_servers(
+                launcher.command_prefix,
+                cwd=self._root,
+                command_runner=self._command_runner,
+            )
             command = [
                 *launcher.command_prefix,
-                "-c",
-                "mcp_servers={}",
-                "-c",
-                "mcp_servers.kaos.enabled=false",
-                "-c",
-                "mcp_servers.orchestra.enabled=false",
-                "-c",
-                'web_search="disabled"',
-                "-c",
-                'approval_policy="never"',
-                "-c",
-                'sandbox_mode="read-only"',
-                "-c",
-                "agents.enabled=false",
+                *_READ_ONLY_HOST_CONFIG_ARGS,
                 "app-server",
                 "--listen",
                 "stdio://",

@@ -117,6 +117,9 @@ def _launcher():
 
 
 def _runner(*args, **kwargs):
+    command = args[0] if args else kwargs.get("args", [])
+    if isinstance(command, (list, tuple)) and list(command[-3:]) == ["mcp", "list", "--json"]:
+        return "[]"
     return "codex-cli 0.test"
 
 
@@ -151,7 +154,7 @@ def _engine(root: Path, **kwargs):
         client_factory=kwargs.pop("client_factory", FakeClient),
         launcher_factory=_launcher,
         snapshot_factory=kwargs.pop("snapshot_factory", _clean_snapshot),
-        command_runner=_runner,
+        command_runner=kwargs.pop("command_runner", _runner),
         config=kwargs.pop("config", bridge.CodexAppServerConfig()),
         **kwargs,
     )
@@ -406,7 +409,13 @@ def test_config_fails_closed_on_policy_widening():
 def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     root = _root(tmp_path)
     FakeClient.messages = _completed_messages()
-    engine = _engine(root)
+    command_calls: list[tuple[list[str], Path | None, int]] = []
+
+    def recording_runner(args, *, cwd=None, timeout=30):
+        command_calls.append((list(args), cwd, timeout))
+        return _runner(args, cwd=cwd, timeout=timeout)
+
+    engine = _engine(root, command_runner=recording_runner)
     request = _request(root)
 
     receipt = engine.execute(request)
@@ -432,12 +441,25 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert engine.last_request is request
     assert engine.last_receipt is receipt
     assert engine.last_host_version == "codex-cli 0.test"
-    assert "mcp_servers={}" in engine.last_host_command
-    assert "mcp_servers.kaos.enabled=false" in engine.last_host_command
-    assert "mcp_servers.orchestra.enabled=false" in engine.last_host_command
+    assert not any("mcp_servers" in item for item in engine.last_host_command)
     assert "agents.enabled=false" in engine.last_host_command
     assert 'web_search="disabled"' in engine.last_host_command
     assert 'sandbox_mode="read-only"' in engine.last_host_command
+    inventory_calls = [
+        (command, cwd, timeout)
+        for command, cwd, timeout in command_calls
+        if command[-3:] == ["mcp", "list", "--json"]
+    ]
+    assert len(inventory_calls) == 1
+    inventory_command, inventory_cwd, inventory_timeout = inventory_calls[0]
+    assert inventory_cwd == root
+    assert inventory_timeout == 20
+    assert inventory_command[:-3] == ["codex", *bridge._READ_ONLY_HOST_CONFIG_ARGS]
+    assert [
+        item
+        for item in engine.last_host_command
+        if item in bridge._READ_ONLY_HOST_CONFIG_ARGS
+    ] == list(bridge._READ_ONLY_HOST_CONFIG_ARGS)
 
     client = FakeClient.instances[-1]
     thread_params = dict(client.requests[1][1])
@@ -451,6 +473,62 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert turn_params["sandboxPolicy"] == {"type": "readOnly", "networkAccess": False}
     assert turn_params["approvalPolicy"] == "never"
     assert turn_params["input"] == [{"type": "text", "text": request.task_input}]
+
+
+@pytest.mark.parametrize(
+    ("inventory_output", "expected_category"),
+    [
+        ('[{"name":"inherited-secret","command":["private-token"]}]', "not empty"),
+        ('{"servers":[]}', "malformed"),
+        ("not-json", "malformed"),
+    ],
+)
+def test_effective_mcp_inventory_must_be_valid_and_empty_before_app_server_start(
+    tmp_path, inventory_output, expected_category
+):
+    root = _root(tmp_path)
+    FakeClient.instances.clear()
+    command_calls: list[list[str]] = []
+
+    def runner(args, *, cwd=None, timeout=30):
+        command = list(args)
+        command_calls.append(command)
+        if command[-3:] == ["mcp", "list", "--json"]:
+            return inventory_output
+        return "codex-cli 0.test"
+
+    engine = _engine(root, command_runner=runner)
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.status is not SpecialistExecutionStatus.COMPLETED
+    assert expected_category in receipt.output
+    assert "private-token" not in receipt.output
+    assert "inherited-secret" not in receipt.output
+    assert not FakeClient.instances
+    assert engine.last_host_command == ()
+    assert any(command[-3:] == ["mcp", "list", "--json"] for command in command_calls)
+    assert not any("mcp_servers" in part for command in command_calls for part in command)
+
+
+def test_unavailable_effective_mcp_inventory_fails_closed_and_redacts_runner_error(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.instances.clear()
+
+    def runner(args, *, cwd=None, timeout=30):
+        if list(args)[-3:] == ["mcp", "list", "--json"]:
+            raise RuntimeError("private-token inherited-server-settings")
+        return "codex-cli 0.test"
+
+    engine = _engine(root, command_runner=runner)
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "inventory is unavailable" in receipt.output
+    assert "private-token" not in receipt.output
+    assert "inherited-server-settings" not in receipt.output
+    assert not FakeClient.instances
+    assert engine.last_host_command == ()
 
 
 def test_reasoning_effort_is_forwarded_only_when_configured(tmp_path):
