@@ -20,6 +20,7 @@ from orchestra_runtime.mcp_transport import (
 )
 from orchestra_runtime.specialist_execution import (
     SPECIALIST_EXECUTION_RECEIPT_VERSION,
+    SpecialistExecutionMode,
     SpecialistExecutionReceipt,
     SpecialistExecutionRequest,
     SpecialistExecutionStatus,
@@ -172,6 +173,32 @@ def test_opt_in_mcp_builder_returns_deterministic_engine_output() -> None:
     assert request.skill_source_path == "skills/scribe/SKILL.md"
 
 
+def test_opt_in_mcp_factory_exposes_only_exactly_allowed_specialist_commands() -> None:
+    factory = build_mcp_specialist_runtime_factory(
+        ROOT,
+        execution_engine_factory=McpDeterministicEngine,
+        allowed_specialist_command_pairs=(("scribe", "review-docs"),),
+    )
+    _executor, adapter = factory()
+
+    assert adapter.expose_commands() == ("review-docs",)
+
+
+def test_opt_in_mcp_factory_rejects_an_allowlist_pair_that_disagrees_with_policy() -> None:
+    factory = build_mcp_specialist_runtime_factory(
+        ROOT,
+        execution_engine_factory=McpDeterministicEngine,
+        allowed_specialist_command_pairs=(("cipher", "review-docs"),),
+    )
+
+    try:
+        factory()
+    except ValueError as exc:
+        assert "do not match runtime policy" in str(exc)
+    else:
+        raise AssertionError("mismatched allowlist pair must fail closed")
+
+
 def test_opt_in_mcp_builder_runs_only_trusted_snapshot_bound_read_only_cipher_review(
     read_only_review_candidate_root: Path,
 ) -> None:
@@ -222,6 +249,19 @@ def test_opt_in_runtime_factory_requires_explicit_engine_factory() -> None:
         assert "execution_engine_factory" in str(exc)
     else:
         raise AssertionError("missing explicit engine factory must fail closed")
+
+
+def test_host_native_mcp_runtime_requires_exact_specialist_command_allowlist() -> None:
+    try:
+        build_mcp_specialist_runtime_factory(
+            ROOT,
+            execution_engine_factory=McpDeterministicEngine,
+            execution_mode=SpecialistExecutionMode.HOST_NATIVE,
+        )
+    except ValueError as exc:
+        assert "exact specialist-command allowlist" in str(exc)
+    else:
+        raise AssertionError("HOST_NATIVE MCP execution without an allowlist must fail closed")
 
 
 def test_specialist_mcp_factories_do_not_accept_receipt_authorizers() -> None:

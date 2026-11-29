@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import queue
 import shutil
+import stat
 import subprocess
 import threading
 import time
@@ -49,10 +50,138 @@ _OUTPUT_SCHEMA = {
     },
     "required": ["summary", "findings", "evidence", "non_mutating"],
 }
+_MAX_IGNORED_SNAPSHOT_FILES = 10_000
+_MAX_IGNORED_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
+_MAX_IGNORED_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024
 
 
 class CodexAppServerError(RuntimeError):
     pass
+
+
+@dataclass(slots=True)
+class _RepositoryEffectEvidence:
+    side_effect_class: SpecialistSideEffectClass = SpecialistSideEffectClass.UNKNOWN
+    changed_paths: tuple[str, ...] = ()
+    verification_state: str = "UNKNOWN"
+    observed_changes: bool = False
+    verification_error: str | None = None
+    cleanup_error: str | None = None
+
+    def mark_no_process_started(self) -> None:
+        self.side_effect_class = SpecialistSideEffectClass.NONE
+        self.changed_paths = ()
+        self.verification_state = "NOT_STARTED"
+
+    def mark_pre_execution_snapshot(self) -> None:
+        self.side_effect_class = SpecialistSideEffectClass.NONE
+        self.changed_paths = ()
+        self.verification_state = "PRE_EXECUTION"
+
+    def mark_execution_may_have_started(self) -> None:
+        self.side_effect_class = SpecialistSideEffectClass.UNKNOWN
+        self.changed_paths = ()
+        self.verification_state = "UNKNOWN"
+
+    def record_after_snapshot(
+        self,
+        before: tuple[str, str, str, str],
+        after: object,
+    ) -> bool:
+        if (
+            not isinstance(after, tuple)
+            or len(after) != 4
+            or not all(isinstance(value, str) for value in after)
+        ):
+            self.mark_unverified("post-execution repository snapshot was malformed")
+            return False
+        if after == before:
+            self.side_effect_class = SpecialistSideEffectClass.NONE
+            self.changed_paths = ()
+            self.verification_state = "UNCHANGED"
+            return True
+
+        self.observed_changes = True
+        status_paths = _changed_paths_from_status(after[2])
+        ignored_paths = _changed_paths_from_ignored_inventory(before[3], after[3])
+        changed_paths = (
+            None
+            if status_paths is None or ignored_paths is None
+            else tuple(sorted(set(status_paths) | set(ignored_paths)))
+        )
+        if changed_paths:
+            self.side_effect_class = SpecialistSideEffectClass.FILE_MUTATION
+            self.changed_paths = changed_paths
+            self.verification_state = "CHANGES_OBSERVED"
+            return False
+
+        self.side_effect_class = SpecialistSideEffectClass.UNKNOWN
+        self.changed_paths = ()
+        self.verification_state = "UNKNOWN"
+        if changed_paths is None:
+            self.verification_error = "repository state changed but changed paths were unavailable"
+        else:
+            self.verification_error = "repository state changed outside the reported file inventory"
+        return False
+
+    def mark_unverified(self, reason: str) -> None:
+        self.side_effect_class = SpecialistSideEffectClass.UNKNOWN
+        self.verification_state = "UNKNOWN"
+        self.verification_error = _append_detail(self.verification_error, reason)
+
+    def reason_code(self, base_reason_code: str) -> str:
+        if self.verification_state == "UNKNOWN":
+            suffix = (
+                "REPOSITORY_CHANGES_OBSERVED_EFFECTS_UNVERIFIED"
+                if self.observed_changes
+                else "EFFECTS_UNVERIFIED"
+            )
+            return f"{base_reason_code}_{suffix}"
+        if self.observed_changes:
+            return f"{base_reason_code}_REPOSITORY_CHANGES_OBSERVED"
+        return base_reason_code
+
+    def evidence_refs(self) -> tuple[str, ...]:
+        if self.verification_state == "NOT_STARTED":
+            return ("codex-effects:no-host-process-started",)
+        if self.verification_state == "PRE_EXECUTION":
+            return ("codex-effects:pre-execution-snapshot-no-process-started",)
+        if self.verification_state == "UNCHANGED":
+            return ("codex-effects:before-after-repository-snapshot-unchanged",)
+        if self.verification_state == "UNKNOWN":
+            refs = ["codex-effects:unknown"]
+            if self.observed_changes:
+                refs.append("codex-effects:repository-changes-observed")
+            if self.verification_error or self.cleanup_error:
+                refs.append("codex-effects:verification-incomplete")
+            return tuple(refs)
+        if self.verification_state == "CHANGES_OBSERVED":
+            return ("codex-effects:repository-changes-observed",)
+        return ("codex-effects:unknown",)
+
+    def failure_output(self, output: str) -> str:
+        details = [output]
+        if self.verification_state == "NOT_STARTED":
+            details.append("repository effects: NONE; no host process started")
+        elif self.verification_state == "PRE_EXECUTION":
+            details.append("repository effects: NONE; pre-execution snapshot captured and no process started")
+        elif self.verification_state == "UNCHANGED":
+            details.append("repository effects: NONE; before/after snapshots match")
+        elif self.verification_state == "CHANGES_OBSERVED":
+            details.append("repository changes observed")
+        else:
+            details.append("repository effects: UNKNOWN; verification incomplete")
+        if self.changed_paths:
+            details.append(f"observed changed paths: {', '.join(self.changed_paths)}")
+        if self.verification_error:
+            details.append(f"effect verification detail: {self.verification_error}")
+        if self.cleanup_error:
+            details.append(f"host cleanup detail: {self.cleanup_error}")
+        return "; ".join(details)
+
+
+def _append_detail(current: str | None, detail: str) -> str:
+    return f"{current}; {detail}" if current else detail
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,22 +201,54 @@ class CodexAppServerConfig:
     approval_policy: str = "never"
     sandbox_mode: str = "read-only"
     network_access: bool = False
-    allowed_specialists: tuple[str, ...] = ("scribe",)
-    allowed_commands: tuple[str, ...] = ("review-docs",)
+    allowed_specialist_command_pairs: tuple[tuple[str, str], ...] = (("scribe", "review-docs"),)
 
     def __post_init__(self) -> None:
         if self.approval_policy != "never":
             raise ValueError("Codex specialist execution requires approval_policy='never'")
         if self.sandbox_mode != "read-only":
             raise ValueError("Codex specialist execution requires sandbox_mode='read-only'")
-        if self.network_access:
+        if self.network_access is not False:
             raise ValueError("Codex read-only specialist execution cannot enable network access")
-        if self.turn_timeout_seconds < 10:
+        if self.require_clean_worktree is not True:
+            raise ValueError("Codex read-only specialist execution requires a clean worktree")
+        if (
+            not isinstance(self.turn_timeout_seconds, int)
+            or isinstance(self.turn_timeout_seconds, bool)
+            or self.turn_timeout_seconds < 10
+        ):
             raise ValueError("turn_timeout_seconds must be at least 10")
-        if not self.model.strip():
+        if not isinstance(self.model, str) or not self.model or self.model != self.model.strip():
             raise ValueError("model must be non-empty")
-        if not self.allowed_specialists or not self.allowed_commands:
-            raise ValueError("allowed specialist and command sets must be non-empty")
+        if any(character in self.model for character in ("\r", "\n", "\x00")):
+            raise ValueError("model contains an unsafe control character")
+        if self.reasoning_effort is not None:
+            if (
+                not isinstance(self.reasoning_effort, str)
+                or not self.reasoning_effort
+                or self.reasoning_effort != self.reasoning_effort.strip()
+            ):
+                raise ValueError("reasoning_effort must be non-empty and exact when supplied")
+            if any(character in self.reasoning_effort for character in ("\r", "\n", "\x00")):
+                raise ValueError("reasoning_effort contains an unsafe control character")
+
+        if not isinstance(self.allowed_specialist_command_pairs, (tuple, list)):
+            raise ValueError("allowed specialist-command pairs must be a sequence")
+        pairs: list[tuple[str, str]] = []
+        for pair in self.allowed_specialist_command_pairs:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError("allowed specialist-command entries must be exact two-item pairs")
+            specialist, command = pair
+            if not isinstance(specialist, str) or not isinstance(command, str):
+                raise ValueError("allowed specialist-command pair values must be strings")
+            if not specialist or not command or specialist != specialist.strip() or command != command.strip():
+                raise ValueError("allowed specialist-command pair values must be exact non-empty names")
+            if any(character in specialist or character in command for character in ("\r", "\n", "\x00")):
+                raise ValueError("allowed specialist-command pair values contain an unsafe control character")
+            pairs.append((specialist.casefold(), command.casefold()))
+        if not pairs or len(set(pairs)) != len(pairs):
+            raise ValueError("allowed specialist-command pairs must be non-empty and unique")
+        object.__setattr__(self, "allowed_specialist_command_pairs", tuple(pairs))
 
 
 def _sha256_file(path: Path) -> str:
@@ -116,11 +277,252 @@ def _run_text(args: list[str], *, cwd: Path | None = None, timeout: int = 30) ->
     return (completed.stdout or "").strip()
 
 
-def _repo_snapshot(root: Path) -> tuple[str, str, str]:
-    head = _run_text(["git", "-C", str(root), "rev-parse", "HEAD"])
-    tree = _run_text(["git", "-C", str(root), "rev-parse", "HEAD^{tree}"])
-    status = _run_text(["git", "-C", str(root), "status", "--porcelain=v1", "--untracked-files=all"])
-    return head, tree, status
+def _run_git_bytes(root: Path, *args: str) -> bytes:
+    env = os.environ.copy()
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    completed = subprocess.run(
+        ["git", "-C", str(root), *args],
+        cwd=str(root),
+        capture_output=True,
+        check=False,
+        env=env,
+        shell=False,
+        timeout=30,
+    )
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or b"").decode("utf-8", errors="replace").strip()[-1200:]
+        raise CodexAppServerError(f"repository snapshot command failed ({completed.returncode}): {detail}")
+    return completed.stdout
+
+
+def _run_git_text(root: Path, *args: str) -> str:
+    return _run_git_bytes(root, *args).decode("utf-8", errors="strict").strip()
+
+
+def _parse_git_status_snapshot(raw_status: bytes) -> str:
+    records: list[dict[str, str]] = []
+    parts = raw_status.split(b"\0")
+    index = 0
+    while index < len(parts):
+        entry = parts[index]
+        index += 1
+        if not entry:
+            continue
+        if len(entry) < 4 or entry[2:3] != b" ":
+            raise CodexAppServerError("git status returned a malformed repository snapshot")
+        status = entry[:2].decode("ascii", errors="strict")
+        path = os.fsdecode(entry[3:])
+        if not path:
+            raise CodexAppServerError("git status returned a pathless repository snapshot entry")
+        record = {"status": status, "path": path}
+        if "R" in status or "C" in status:
+            if index >= len(parts) or not parts[index]:
+                raise CodexAppServerError("git status returned an incomplete rename snapshot entry")
+            record["previous_path"] = os.fsdecode(parts[index])
+            index += 1
+        records.append(record)
+    records.sort(key=lambda record: (record["path"], record.get("previous_path", ""), record["status"]))
+    return json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _git_status_snapshot(root: Path) -> str:
+    raw = _run_git_bytes(root, "status", "--porcelain=v1", "--untracked-files=all", "-z")
+    return _parse_git_status_snapshot(raw)
+
+
+def _file_object_identity(info: os.stat_result) -> tuple[int, int, int, int]:
+    return info.st_dev, info.st_ino, info.st_mode, info.st_size
+
+
+def _read_verified_regular_file(path: Path) -> bytes:
+    try:
+        before = path.lstat()
+        if not stat.S_ISREG(before.st_mode) or stat.S_ISLNK(before.st_mode):
+            raise CodexAppServerError("specialist source file is unavailable")
+        with path.open("rb") as source:
+            opened = os.fstat(source.fileno())
+            if _file_object_identity(before) != _file_object_identity(opened):
+                raise CodexAppServerError("specialist source changed while being opened")
+            content = source.read()
+            after_read = os.fstat(source.fileno())
+        after = path.lstat()
+    except OSError as exc:
+        raise CodexAppServerError("specialist source file is unavailable") from exc
+    if (
+        _file_object_identity(before) != _file_object_identity(after_read)
+        or _file_object_identity(before) != _file_object_identity(after)
+        or len(content) != before.st_size
+    ):
+        raise CodexAppServerError("specialist source changed while being verified")
+    return content
+
+
+def _ignored_file_path(root: Path, raw_path: str) -> tuple[Path, Path]:
+    if not raw_path or "\\" in raw_path:
+        raise CodexAppServerError("ignored-file snapshot returned an invalid repository path")
+    path_parts = raw_path.split("/")
+    if any(part in {"", ".", ".."} or ":" in part for part in path_parts):
+        raise CodexAppServerError("ignored-file snapshot returned an unsafe repository path")
+    relative = Path(*path_parts)
+    if relative.is_absolute():
+        raise CodexAppServerError("ignored-file snapshot returned an absolute repository path")
+
+    parent = root
+    for part in path_parts[:-1]:
+        parent = parent / part
+        try:
+            info = parent.lstat()
+        except OSError as exc:
+            raise CodexAppServerError("ignored-file parent path could not be verified") from exc
+        is_junction = getattr(os.path, "isjunction", lambda value: False)(str(parent))
+        if is_junction or stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise CodexAppServerError("ignored-file snapshot cannot traverse a linked or non-directory parent")
+    candidate = parent / path_parts[-1]
+    try:
+        candidate.resolve(strict=True).relative_to(root.resolve(strict=True))
+    except (OSError, ValueError) as exc:
+        # A final symlink is fingerprinted below without following its target.
+        try:
+            final_info = candidate.lstat()
+        except OSError:
+            raise CodexAppServerError("ignored-file path could not be verified") from exc
+        if not (stat.S_ISLNK(final_info.st_mode) or getattr(os.path, "isjunction", lambda value: False)(str(candidate))):
+            raise CodexAppServerError("ignored-file path escaped the project root") from exc
+    return relative, candidate
+
+
+def _ignored_file_fingerprint(path: Path) -> tuple[str, int]:
+    before = path.lstat()
+    is_junction = getattr(os.path, "isjunction", lambda value: False)(str(path))
+    if is_junction or stat.S_ISLNK(before.st_mode):
+        target = os.fsencode(os.readlink(path))
+        after = path.lstat()
+        if _file_object_identity(before) != _file_object_identity(after):
+            raise CodexAppServerError("ignored link changed while its snapshot was being captured")
+        return f"link:{sha256(target).hexdigest()}", len(target)
+    if not stat.S_ISREG(before.st_mode):
+        raise CodexAppServerError("ignored-file snapshot found an unsupported filesystem entry")
+    if before.st_size > _MAX_IGNORED_SNAPSHOT_FILE_BYTES:
+        raise CodexAppServerError("ignored-file snapshot exceeded its per-file size limit")
+
+    digest = sha256()
+    total = 0
+    with path.open("rb") as source:
+        opened = os.fstat(source.fileno())
+        if _file_object_identity(before) != _file_object_identity(opened):
+            raise CodexAppServerError("ignored file changed while its snapshot was being captured")
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            total += len(chunk)
+            if total > _MAX_IGNORED_SNAPSHOT_FILE_BYTES:
+                raise CodexAppServerError("ignored-file snapshot exceeded its per-file size limit")
+            digest.update(chunk)
+    after = path.lstat()
+    if _file_object_identity(before) != _file_object_identity(after) or total != before.st_size:
+        raise CodexAppServerError("ignored file changed while its snapshot was being captured")
+    return f"file:{digest.hexdigest()}", total
+
+
+def _ignored_file_snapshot(root: Path) -> str:
+    args = ("ls-files", "--others", "--ignored", "--exclude-standard", "-z")
+    raw_paths = _run_git_bytes(root, *args)
+    paths = sorted({os.fsdecode(item) for item in raw_paths.split(b"\0") if item})
+    if len(paths) > _MAX_IGNORED_SNAPSHOT_FILES:
+        raise CodexAppServerError("ignored-file snapshot exceeded its file-count limit")
+
+    entries: list[dict[str, str]] = []
+    total_bytes = 0
+    for raw_path in paths:
+        relative, path = _ignored_file_path(root, raw_path)
+        try:
+            fingerprint, size = _ignored_file_fingerprint(path)
+        except OSError as exc:
+            raise CodexAppServerError(f"ignored-file snapshot failed: {type(exc).__name__}: {exc}") from exc
+        total_bytes += size
+        if total_bytes > _MAX_IGNORED_SNAPSHOT_TOTAL_BYTES:
+            raise CodexAppServerError("ignored-file snapshot exceeded its total size limit")
+        entries.append({"path": relative.as_posix(), "fingerprint": fingerprint})
+
+    if _run_git_bytes(root, *args) != raw_paths:
+        raise CodexAppServerError("ignored-file list changed while its snapshot was being captured")
+    return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _repo_snapshot(root: Path) -> tuple[str, str, str, str]:
+    head_before = _run_git_text(root, "rev-parse", "--verify", "HEAD^{commit}")
+    tree_before = _run_git_text(root, "rev-parse", "--verify", "HEAD^{tree}")
+    status_before = _git_status_snapshot(root)
+    ignored_before = _ignored_file_snapshot(root)
+    status_after = _git_status_snapshot(root)
+    ignored_after = _ignored_file_snapshot(root)
+    tree_after = _run_git_text(root, "rev-parse", "--verify", "HEAD^{tree}")
+    head_after = _run_git_text(root, "rev-parse", "--verify", "HEAD^{commit}")
+    if (head_before, tree_before, status_before, ignored_before) != (
+        head_after,
+        tree_after,
+        status_after,
+        ignored_after,
+    ):
+        raise CodexAppServerError("repository state changed while its snapshot was being captured")
+    return head_after, tree_after, status_after, ignored_after
+
+
+def _changed_paths_from_status(status: str) -> tuple[str, ...] | None:
+    try:
+        records = json.loads(status)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(records, list):
+        return None
+    paths: list[str] = []
+    for record in records:
+        if not isinstance(record, dict):
+            return None
+        status_code = record.get("status")
+        path = record.get("path")
+        if not isinstance(status_code, str) or len(status_code) != 2 or not isinstance(path, str) or not path:
+            return None
+        paths.append(path)
+        if "R" in status_code or "C" in status_code:
+            previous_path = record.get("previous_path")
+            if not isinstance(previous_path, str) or not previous_path:
+                return None
+            paths.append(previous_path)
+    return tuple(sorted(set(paths)))
+
+
+def _changed_paths_from_ignored_inventory(before: str, after: str) -> tuple[str, ...] | None:
+    try:
+        before_entries = json.loads(before)
+        after_entries = json.loads(after)
+    except json.JSONDecodeError:
+        return None
+
+    def by_path(entries: object) -> dict[str, str] | None:
+        if not isinstance(entries, list):
+            return None
+        result: dict[str, str] = {}
+        for entry in entries:
+            if (
+                not isinstance(entry, dict)
+                or not isinstance(entry.get("path"), str)
+                or not isinstance(entry.get("fingerprint"), str)
+                or entry["path"] in result
+            ):
+                return None
+            result[entry["path"]] = entry["fingerprint"]
+        return result
+
+    before_by_path = by_path(before_entries)
+    after_by_path = by_path(after_entries)
+    if before_by_path is None or after_by_path is None:
+        return None
+    return tuple(
+        sorted(
+            path
+            for path in before_by_path.keys() | after_by_path.keys()
+            if before_by_path.get(path) != after_by_path.get(path)
+        )
+    )
 
 
 def discover_codex() -> CodexLauncher:
@@ -278,7 +680,7 @@ class _JsonlAppServer:
 
 ClientFactory = Callable[[list[str], Path], Any]
 LauncherFactory = Callable[[], CodexLauncher]
-SnapshotFactory = Callable[[Path], tuple[str, str, str]]
+SnapshotFactory = Callable[[Path], tuple[str, str, str, str]]
 CommandRunner = Callable[..., str]
 
 
@@ -340,6 +742,8 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
         host_execution_id: str,
         evidence_refs: tuple[str, ...] = (),
         host_identity: str | None = None,
+        side_effect_class: SpecialistSideEffectClass | None = None,
+        changed_paths: tuple[str, ...] = (),
     ) -> SpecialistExecutionReceipt:
         return SpecialistExecutionReceipt(
             receipt_version=SPECIALIST_EXECUTION_RECEIPT_VERSION,
@@ -358,14 +762,37 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             output=output,
             evidence_refs=evidence_refs,
             side_effect_class=(
-                SpecialistSideEffectClass.READ_ONLY
+                side_effect_class
+                if side_effect_class is not None
+                else SpecialistSideEffectClass.READ_ONLY
                 if status is SpecialistExecutionStatus.COMPLETED
                 else SpecialistSideEffectClass.NONE
             ),
             host_identity=host_identity,
             sandbox_identity="read-only;network=false",
             approval_policy_identity="never",
-            changed_paths=(),
+            changed_paths=changed_paths,
+        )
+
+    def _failure_receipt(
+        self,
+        request: SpecialistExecutionRequest,
+        *,
+        status: SpecialistExecutionStatus,
+        reason_code: str,
+        output: str,
+        host_execution_id: str,
+        effects: _RepositoryEffectEvidence,
+    ) -> SpecialistExecutionReceipt:
+        return self._receipt(
+            request,
+            status=status,
+            reason_code=effects.reason_code(reason_code),
+            output=effects.failure_output(output),
+            host_execution_id=host_execution_id,
+            evidence_refs=effects.evidence_refs(),
+            side_effect_class=effects.side_effect_class,
+            changed_paths=effects.changed_paths,
         )
 
     def execute(self, request: SpecialistExecutionRequest) -> SpecialistExecutionReceipt:
@@ -374,31 +801,50 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
         self._last_host_command = ()
         self._last_host_version = None
         host_execution_id = f"codex-app-server.{request.request_digest[:16]}"
+        effects = _RepositoryEffectEvidence()
+        effects.mark_no_process_started()
         try:
-            receipt = self._execute(request, host_execution_id=host_execution_id)
-        except TimeoutError:
-            receipt = self._receipt(
+            receipt = self._execute(request, host_execution_id=host_execution_id, effects=effects)
+        except TimeoutError as exc:
+            output = (
+                f"Codex host setup timed out before a process started: {exc}"
+                if effects.verification_state in {"NOT_STARTED", "PRE_EXECUTION"}
+                else f"Codex host execution timed out and was interrupted: {exc}"
+            )
+            receipt = self._failure_receipt(
                 request,
                 status=SpecialistExecutionStatus.TIMED_OUT,
                 reason_code="HOST_EXECUTION_TIMED_OUT",
-                output="Codex host execution timed out and was interrupted.",
+                output=output,
                 host_execution_id=host_execution_id,
+                effects=effects,
             )
         except CodexAppServerError as exc:
-            receipt = self._receipt(
+            receipt = self._failure_receipt(
                 request,
                 status=SpecialistExecutionStatus.FAILED,
                 reason_code="HOST_EXECUTION_FAILED",
                 output=str(exc),
                 host_execution_id=host_execution_id,
+                effects=effects,
             )
         except (OSError, ValueError, json.JSONDecodeError) as exc:
-            receipt = self._receipt(
+            receipt = self._failure_receipt(
                 request,
                 status=SpecialistExecutionStatus.FAILED,
                 reason_code="HOST_CONSTRAINT_UNENFORCEABLE",
                 output=f"{type(exc).__name__}: {exc}",
                 host_execution_id=host_execution_id,
+                effects=effects,
+            )
+        except Exception as exc:
+            receipt = self._failure_receipt(
+                request,
+                status=SpecialistExecutionStatus.FAILED,
+                reason_code="HOST_EXECUTION_FAILED",
+                output=f"{type(exc).__name__}: {exc}",
+                host_execution_id=host_execution_id,
+                effects=effects,
             )
         self._last_receipt = receipt
         return receipt
@@ -408,57 +854,85 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
         request: SpecialistExecutionRequest,
         *,
         host_execution_id: str,
+        effects: _RepositoryEffectEvidence,
     ) -> SpecialistExecutionReceipt:
+        before = self._snapshot_factory(self._root)
+        if not isinstance(before, tuple) or len(before) != 4 or not all(isinstance(item, str) for item in before):
+            raise CodexAppServerError("pre-execution repository snapshot was malformed")
+        effects.mark_pre_execution_snapshot()
+        if self._config.require_clean_worktree and before[2].strip() not in {"", "[]"}:
+            raise CodexAppServerError("worktree must be clean before read-only host execution")
+
         if request.execution_mode is not SpecialistExecutionMode.HOST_NATIVE:
             raise CodexAppServerError("Codex host bridge requires HOST_NATIVE execution mode")
-        if request.specialist not in self._config.allowed_specialists:
-            raise CodexAppServerError(f"specialist is not allowed by this bridge: {request.specialist}")
-        if request.command_name not in self._config.allowed_commands:
-            raise CodexAppServerError(f"command is not allowed by this bridge: {request.command_name}")
+        requested_pair = (request.specialist.casefold(), request.command_name.casefold())
+        if requested_pair not in self._config.allowed_specialist_command_pairs:
+            raise CodexAppServerError(
+                "specialist-command pair is not allowed by this bridge: "
+                f"{request.specialist}/{request.command_name}"
+            )
         if Path(request.project_root).resolve() != self._root:
             raise CodexAppServerError("request project root does not match the configured bridge root")
 
-        skill_path = (self._root / request.skill_source_path).resolve()
+        expected_skill_source_path = f"skills/{request.specialist.casefold()}/SKILL.md"
+        if request.skill_source_path != expected_skill_source_path:
+            raise CodexAppServerError("specialist source path does not match the configured specialist")
+
+        skill_parts = Path(expected_skill_source_path).parts
+        skill_path = self._root.joinpath(*skill_parts)
         try:
-            skill_path.relative_to(self._root)
-        except ValueError as exc:
-            raise CodexAppServerError("specialist source escaped the configured project root") from exc
-        if not skill_path.is_file():
-            raise CodexAppServerError("specialist source file is unavailable")
-        if _sha256_file(skill_path) != request.skill_source_digest:
+            skill_path_parent = self._root
+            for part in skill_parts[:-1]:
+                skill_path_parent = skill_path_parent / part
+                parent_info = skill_path_parent.lstat()
+                if stat.S_ISLNK(parent_info.st_mode) or getattr(os.path, "isjunction", lambda value: False)(str(skill_path_parent)):
+                    raise CodexAppServerError("specialist source cannot traverse a link")
+        except OSError as exc:
+            raise CodexAppServerError("specialist source file is unavailable") from exc
+        skill_bytes = _read_verified_regular_file(skill_path)
+        if sha256(skill_bytes).hexdigest() != request.skill_source_digest:
             raise CodexAppServerError("specialist source digest does not match the request")
-        skill_text = skill_path.read_text(encoding="utf-8")
+        try:
+            skill_text = skill_bytes.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise CodexAppServerError("specialist source is not valid UTF-8") from exc
 
-        before = self._snapshot_factory(self._root)
-        if self._config.require_clean_worktree and before[2].strip():
-            raise CodexAppServerError("worktree must be clean before read-only host execution")
-
-        launcher = self._launcher_factory()
-        version = self._command_runner(
-            [*launcher.command_prefix, "--version"],
-            cwd=self._root,
-            timeout=20,
-        )
-        self._last_host_version = version[:300]
-        command = [
-            *launcher.command_prefix,
-            "-c",
-            'mcp_servers.orchestra.enabled=false',
-            "-c",
-            'web_search="disabled"',
-            "-c",
-            'approval_policy="never"',
-            "-c",
-            'sandbox_mode="read-only"',
-            "app-server",
-            "--listen",
-            "stdio://",
-        ]
-        self._last_host_command = tuple(command)
-        client = self._client_factory(command, self._root)
+        process_may_have_started = False
+        primary_error: Exception | None = None
+        client: Any | None = None
+        version = ""
         thread_id = ""
         turn_id = ""
         try:
+            launcher = self._launcher_factory()
+            process_may_have_started = True
+            effects.mark_execution_may_have_started()
+            version = self._command_runner(
+                [*launcher.command_prefix, "--version"],
+                cwd=self._root,
+                timeout=20,
+            )
+            self._last_host_version = version[:300]
+            command = [
+                *launcher.command_prefix,
+                "-c",
+                "mcp_servers={}",
+                "-c",
+                "mcp_servers.kaos.enabled=false",
+                "-c",
+                "mcp_servers.orchestra.enabled=false",
+                "-c",
+                'web_search="disabled"',
+                "-c",
+                'approval_policy="never"',
+                "-c",
+                'sandbox_mode="read-only"',
+                "app-server",
+                "--listen",
+                "stdio://",
+            ]
+            self._last_host_command = tuple(command)
+            client = self._client_factory(command, self._root)
             client.start()
             client.request(
                 "initialize",
@@ -512,15 +986,46 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 thread_id=thread_id,
                 turn_id=turn_id,
             )
+        except Exception as exc:
+            primary_error = exc
         finally:
-            client.stop()
+            if client is not None:
+                try:
+                    client.stop()
+                except Exception as exc:
+                    effects.cleanup_error = f"{type(exc).__name__}: {exc}"
+                    if primary_error is None:
+                        primary_error = CodexAppServerError("Codex host client cleanup failed")
+            if process_may_have_started:
+                try:
+                    after = self._snapshot_factory(self._root)
+                except Exception as exc:
+                    effects.mark_unverified(
+                        f"post-run repository snapshot failed: {type(exc).__name__}: {exc}"
+                    )
+                    if primary_error is None:
+                        primary_error = CodexAppServerError(
+                            "post-execution repository snapshot could not be verified"
+                        )
+                else:
+                    unchanged = effects.record_after_snapshot(before, after)
+                    if not unchanged and primary_error is None:
+                        if effects.observed_changes:
+                            primary_error = CodexAppServerError(
+                                "read-only Codex execution changed repository state"
+                            )
+                        else:
+                            primary_error = CodexAppServerError(
+                                "post-execution repository snapshot could not be verified"
+                            )
+                if effects.cleanup_error:
+                    effects.mark_unverified("host process cleanup did not complete; final effects are unverified")
 
-        after = self._snapshot_factory(self._root)
-        if after != before:
-            raise CodexAppServerError("read-only Codex execution changed repository state")
+        if primary_error is not None:
+            raise primary_error
 
         parsed = json.loads(output)
-        if parsed.get("non_mutating") is not True:
+        if not isinstance(parsed, dict) or parsed.get("non_mutating") is not True:
             raise CodexAppServerError("host output did not affirm the non-mutating boundary")
         normalized = json.dumps(parsed, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         host_execution_id = f"codex-app-server.{thread_id}.{turn_id}"
@@ -531,7 +1036,13 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             output=normalized,
             host_execution_id=host_execution_id,
             evidence_refs=(
+                "codex-effects:before-after-repository-snapshot-unchanged",
                 f"codex-model:{self._config.model}",
+                *(
+                    (f"codex-reasoning-effort:{self._config.reasoning_effort}",)
+                    if self._config.reasoning_effort is not None
+                    else ()
+                ),
                 "codex-sandbox:read-only",
                 "codex-network:false",
                 "codex-approval:never",
@@ -539,6 +1050,7 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 f"specialist-source-sha256:{request.skill_source_digest}",
             ),
             host_identity=version[:300],
+            side_effect_class=SpecialistSideEffectClass.READ_ONLY,
         )
 
     def _developer_instructions(

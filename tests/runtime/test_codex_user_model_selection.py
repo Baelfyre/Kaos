@@ -38,6 +38,7 @@ def test_read_only_config_uses_selected_model_without_widening_policy():
     assert config.approval_policy == "never"
     assert config.sandbox_mode == "read-only"
     assert config.network_access is False
+    assert config.allowed_specialist_command_pairs == (("scribe", "review-docs"),)
 
 
 def test_mutation_assessment_config_uses_selected_model_without_widening_policy():

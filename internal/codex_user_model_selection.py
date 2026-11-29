@@ -47,8 +47,7 @@ def build_read_only_config(
     *,
     turn_timeout_seconds: int = 180,
     require_clean_worktree: bool = True,
-    allowed_specialists: tuple[str, ...] = ("scribe",),
-    allowed_commands: tuple[str, ...] = ("review-docs",),
+    allowed_specialist_command_pairs: tuple[tuple[str, str], ...] = (("scribe", "review-docs"),),
 ) -> CodexAppServerConfig:
     """Bind an explicit user-selected model to the bounded read-only bridge."""
 
@@ -60,8 +59,7 @@ def build_read_only_config(
         approval_policy="never",
         sandbox_mode="read-only",
         network_access=False,
-        allowed_specialists=allowed_specialists,
-        allowed_commands=allowed_commands,
+        allowed_specialist_command_pairs=allowed_specialist_command_pairs,
     )
 
 

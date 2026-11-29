@@ -3,6 +3,7 @@ from __future__ import annotations
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -104,15 +105,35 @@ def _runner(*args, **kwargs):
     return "codex-cli 0.test"
 
 
+def _snapshot(*, head="head", tree="tree", status=(), ignored=()):
+    return (
+        head,
+        tree,
+        json.dumps(list(status), sort_keys=True, separators=(",", ":")),
+        json.dumps(list(ignored), sort_keys=True, separators=(",", ":")),
+    )
+
+
+def _status_entry(status: str, path: str, *, previous_path: str | None = None):
+    entry = {"status": status, "path": path}
+    if previous_path is not None:
+        entry["previous_path"] = previous_path
+    return entry
+
+
 def _clean_snapshot(root: Path):
-    return ("head", "tree", "")
+    return _snapshot()
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
 
 
 def _engine(root: Path, **kwargs):
     FakeClient.instances.clear()
     return bridge.CodexAppServerExecutionEngine(
         root,
-        client_factory=FakeClient,
+        client_factory=kwargs.pop("client_factory", FakeClient),
         launcher_factory=_launcher,
         snapshot_factory=kwargs.pop("snapshot_factory", _clean_snapshot),
         command_runner=_runner,
@@ -156,7 +177,17 @@ def test_config_fails_closed_on_policy_widening():
     with pytest.raises(ValueError):
         bridge.CodexAppServerConfig(model=" ")
     with pytest.raises(ValueError):
-        bridge.CodexAppServerConfig(allowed_commands=())
+        bridge.CodexAppServerConfig(allowed_specialist_command_pairs=())
+    with pytest.raises(ValueError):
+        bridge.CodexAppServerConfig(allowed_specialist_command_pairs=(("scribe", "review-docs"), ("scribe", "review-docs")))
+    with pytest.raises(ValueError):
+        bridge.CodexAppServerConfig(allowed_specialist_command_pairs=(("scribe",),))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        bridge.CodexAppServerConfig(model=" gpt-6-luna")
+    with pytest.raises(ValueError):
+        bridge.CodexAppServerConfig(reasoning_effort="max ")
+    with pytest.raises(ValueError):
+        bridge.CodexAppServerConfig(require_clean_worktree=False)
 
 
 def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
@@ -179,13 +210,16 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert receipt.changed_paths == ()
     assert receipt.host_identity == "codex-cli 0.test"
     assert "codex-model:gpt-5.6-sol" in receipt.evidence_refs
+    assert "codex-effects:before-after-repository-snapshot-unchanged" in receipt.evidence_refs
     assert f"specialist-source-sha256:{request.skill_source_digest}" in receipt.evidence_refs
     receipt.assert_matches(request, engine_id=engine.engine_id, engine_version=engine.engine_version)
 
     assert engine.last_request is request
     assert engine.last_receipt is receipt
     assert engine.last_host_version == "codex-cli 0.test"
-    assert 'mcp_servers.orchestra.enabled=false' in engine.last_host_command
+    assert "mcp_servers={}" in engine.last_host_command
+    assert "mcp_servers.kaos.enabled=false" in engine.last_host_command
+    assert "mcp_servers.orchestra.enabled=false" in engine.last_host_command
     assert 'web_search="disabled"' in engine.last_host_command
     assert 'sandbox_mode="read-only"' in engine.last_host_command
 
@@ -217,8 +251,8 @@ def test_reasoning_effort_is_forwarded_only_when_configured(tmp_path):
     ("request_kwargs", "message"),
     [
         ({"mode": SpecialistExecutionMode.DETERMINISTIC_TEST_ENGINE}, "HOST_NATIVE"),
-        ({"specialist": "clockwork"}, "specialist is not allowed"),
-        ({"command": "implement-code"}, "command is not allowed"),
+        ({"specialist": "clockwork"}, "specialist-command pair is not allowed"),
+        ({"command": "implement-code"}, "specialist-command pair is not allowed"),
     ],
 )
 def test_request_boundary_rejects_wrong_execution_identity(tmp_path, request_kwargs, message):
@@ -229,6 +263,30 @@ def test_request_boundary_rejects_wrong_execution_identity(tmp_path, request_kwa
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert receipt.reason_code == "HOST_EXECUTION_FAILED"
     assert message in receipt.output
+    assert FakeClient.instances == []
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert "codex-effects:pre-execution-snapshot-no-process-started" in receipt.evidence_refs
+
+
+@pytest.mark.parametrize(
+    ("specialist", "command"),
+    [("cipher", "review-docs"), ("scribe", "security-check")],
+)
+def test_bridge_rejects_cross_pair_allowlist_combinations(tmp_path, specialist, command):
+    root = _root(tmp_path)
+    config = bridge.CodexAppServerConfig(
+        allowed_specialist_command_pairs=(
+            ("scribe", "review-docs"),
+            ("cipher", "security-check"),
+        )
+    )
+    engine = _engine(root, config=config)
+
+    receipt = engine.execute(_request(root, specialist=specialist, command=command))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "specialist-command pair is not allowed" in receipt.output
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
     assert FakeClient.instances == []
 
 
@@ -261,21 +319,134 @@ def test_missing_or_mismatched_skill_source_fails_closed(tmp_path):
 
 def test_dirty_worktree_is_rejected_before_host_start(tmp_path):
     root = _root(tmp_path)
-    engine = _engine(root, snapshot_factory=lambda root: ("head", "tree", " M README.md"))
+    engine = _engine(
+        root,
+        snapshot_factory=lambda root: _snapshot(status=(_status_entry(" M", "README.md"),)),
+    )
     receipt = engine.execute(_request(root))
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert "clean" in receipt.output
     assert FakeClient.instances == []
 
 
+def test_pre_execution_snapshot_failure_does_not_claim_a_snapshot_was_captured(tmp_path):
+    root = _root(tmp_path)
+
+    def unavailable_snapshot(root: Path):
+        raise OSError("pre-run snapshot unavailable")
+
+    receipt = _engine(root, snapshot_factory=unavailable_snapshot).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert "codex-effects:no-host-process-started" in receipt.evidence_refs
+    assert "pre-run snapshot unavailable" in receipt.output
+    assert "snapshot captured" not in receipt.output
+    assert FakeClient.instances == []
+
+
 def test_read_only_execution_detects_repository_state_change(tmp_path):
     root = _root(tmp_path)
-    states = iter([("head", "tree", ""), ("head", "tree2", "")])
+    states = iter([_snapshot(), _snapshot(tree="tree2")])
     FakeClient.messages = _completed_messages()
     engine = _engine(root, snapshot_factory=lambda root: next(states))
     receipt = engine.execute(_request(root))
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert "changed repository state" in receipt.output
+    assert receipt.side_effect_class is SpecialistSideEffectClass.UNKNOWN
+    assert receipt.changed_paths == ()
+    assert receipt.reason_code == "HOST_EXECUTION_FAILED_REPOSITORY_CHANGES_OBSERVED_EFFECTS_UNVERIFIED"
+
+
+def test_repository_snapshot_includes_ignored_file_content(tmp_path):
+    root = tmp_path / "snapshot-repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Codex test")
+    _git(root, "config", "user.email", "codex-test@example.invalid")
+    (root / ".gitignore").write_text("ignored.bin\n", encoding="utf-8")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-q", "-m", "baseline")
+
+    before = bridge._repo_snapshot(root)
+    (root / "ignored.bin").write_bytes(b"first ignored content")
+    after = bridge._repo_snapshot(root)
+
+    assert before[:3] == after[:3]
+    assert before[3] != after[3]
+    assert json.loads(after[3]) == [
+        {
+            "fingerprint": f"file:{sha256(b'first ignored content').hexdigest()}",
+            "path": "ignored.bin",
+        }
+    ]
+
+
+def test_ignored_file_change_is_reported_in_failure_receipt(tmp_path):
+    root = _root(tmp_path)
+    before = _snapshot()
+    after = _snapshot(ignored=({"path": "cache/ignored.bin", "fingerprint": "file:abc"},))
+    states = iter([before, after])
+    FakeClient.messages = [{"_protocol_error": "primary-host-failure"}]
+
+    receipt = _engine(root, snapshot_factory=lambda root: next(states)).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.FILE_MUTATION
+    assert receipt.changed_paths == ("cache/ignored.bin",)
+    assert receipt.reason_code == "HOST_EXECUTION_FAILED_REPOSITORY_CHANGES_OBSERVED"
+    assert "primary-host-failure" in receipt.output
+    assert "cache/ignored.bin" in receipt.output
+
+
+def test_post_execution_snapshot_failure_reports_unknown_effects(tmp_path):
+    root = _root(tmp_path)
+    calls = 0
+    FakeClient.messages = _completed_messages()
+
+    def snapshot(root: Path):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return _clean_snapshot(root)
+        raise OSError("post-run snapshot unavailable")
+
+    receipt = _engine(root, snapshot_factory=snapshot).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.UNKNOWN
+    assert receipt.changed_paths == ()
+    assert receipt.reason_code == "HOST_EXECUTION_FAILED_EFFECTS_UNVERIFIED"
+    assert "post-run snapshot unavailable" in receipt.output
+    assert "codex-effects:verification-incomplete" in receipt.evidence_refs
+
+
+def test_primary_execution_failure_survives_snapshot_and_cleanup_errors(tmp_path):
+    root = _root(tmp_path)
+    calls = 0
+
+    class BrokenClient(FakeClient):
+        def next_message(self, *, timeout: float):
+            raise RuntimeError("primary host failure")
+
+        def stop(self) -> None:
+            raise RuntimeError("cleanup failure")
+
+    def snapshot(root: Path):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return _clean_snapshot(root)
+        raise OSError("post-run snapshot unavailable")
+
+    receipt = _engine(root, client_factory=BrokenClient, snapshot_factory=snapshot).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.UNKNOWN
+    assert receipt.reason_code == "HOST_EXECUTION_FAILED_EFFECTS_UNVERIFIED"
+    assert "primary host failure" in receipt.output
+    assert "cleanup failure" in receipt.output
+    assert "post-run snapshot unavailable" in receipt.output
 
 
 @pytest.mark.parametrize("item_type", ["fileChange", "mcpToolCall", "dynamicToolCall", "collabToolCall", "webSearch"])
