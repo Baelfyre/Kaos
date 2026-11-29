@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
+import time
 
 import pytest
 
@@ -153,6 +155,193 @@ def _engine(root: Path, **kwargs):
         config=kwargs.pop("config", bridge.CodexAppServerConfig()),
         **kwargs,
     )
+
+
+def _child_app_server_factory(script: str, instances: list[object]):
+    class ChildAppServer(bridge._JsonlAppServer):
+        def __init__(self, _command: list[str], cwd: Path) -> None:
+            super().__init__([sys.executable, "-I", "-u", "-c", script], cwd)
+            self.rpc_methods: list[str] = []
+            self.notifications: list[str] = []
+            instances.append(self)
+
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            self.rpc_methods.append(method)
+            return super().request(method, params, timeout=timeout)
+
+        def notify(self, method: str, params: dict[str, object]) -> None:
+            self.notifications.append(method)
+            super().notify(method, params)
+
+    return lambda command, cwd: ChildAppServer(command, cwd)
+
+
+def test_app_server_exit_during_initialize_fails_receipt_and_stops_rpc_sequence(tmp_path):
+    root = _root(tmp_path)
+    clients: list[object] = []
+    script = "import sys\nsys.stdin.readline()\nsys.exit(31)\n"
+
+    receipt = _engine(
+        root,
+        client_factory=_child_app_server_factory(script, clients),
+    ).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.status is not SpecialistExecutionStatus.COMPLETED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert "method=initialize" in receipt.output
+    assert "category=child_exit" in receipt.output
+    assert "exit_status=31" in receipt.output
+    assert int(receipt.output.split("elapsed_ms=", 1)[1].split()[0]) < 1_000
+    assert clients[0].rpc_methods == ["initialize"]
+    assert clients[0].notifications == []
+
+
+def test_app_server_exit_during_thread_start_prevents_turn_start(tmp_path):
+    root = _root(tmp_path)
+    clients: list[object] = []
+    script = (
+        "import json,sys\n"
+        "initialize=json.loads(sys.stdin.readline())\n"
+        "print(json.dumps({'jsonrpc':'2.0','id':initialize['id'],'result':{}}),flush=True)\n"
+        "while True:\n"
+        " message=json.loads(sys.stdin.readline())\n"
+        " if message.get('method') == 'thread/start':\n"
+        "  sys.exit(32)\n"
+    )
+
+    receipt = _engine(
+        root,
+        client_factory=_child_app_server_factory(script, clients),
+    ).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert "method=thread/start" in receipt.output
+    assert "category=child_exit" in receipt.output
+    assert "exit_status=32" in receipt.output
+    assert clients[0].rpc_methods == ["initialize", "thread/start"]
+    assert clients[0].notifications == ["initialized"]
+
+
+def test_app_server_rpc_timeout_is_distinct_and_elapsed_diagnostic_is_bounded(tmp_path):
+    script = "import sys,time\nsys.stdin.readline()\ntime.sleep(5)\n"
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    started_at = time.monotonic()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcTimeout) as raised:
+            client.request("initialize", {}, timeout=0.15)
+    finally:
+        client.stop()
+
+    assert time.monotonic() - started_at < 1.5
+    assert "method=initialize" in str(raised.value)
+    assert "category=rpc_timeout" in str(raised.value)
+    elapsed_ms = int(str(raised.value).split("elapsed_ms=", 1)[1].split()[0])
+    assert elapsed_ms <= bridge._MAX_RPC_DIAGNOSTIC_ELAPSED_MS
+
+
+def test_rpc_timeout_produces_a_non_success_timeout_receipt(tmp_path):
+    root = _root(tmp_path)
+
+    class TimedOutClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            self.requests.append((method, params))
+            raise bridge.CodexAppServerRpcTimeout(
+                "method=initialize category=rpc_timeout elapsed_ms=150 exit_status=unknown"
+            )
+
+    receipt = _engine(root, client_factory=TimedOutClient).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.TIMED_OUT
+    assert receipt.status is not SpecialistExecutionStatus.COMPLETED
+    assert receipt.reason_code == "HOST_EXECUTION_TIMED_OUT"
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert "method=initialize category=rpc_timeout" in receipt.output
+    assert TimedOutClient.instances[-1].requests[0][0] == "initialize"
+
+
+def test_rpc_diagnostic_elapsed_field_has_a_hard_upper_bound():
+    diagnostic = bridge._rpc_diagnostic(
+        "turn/start",
+        "rpc_timeout",
+        started_at=time.monotonic() - 120,
+        exit_status=None,
+    )
+
+    assert "elapsed_ms=60000" in diagnostic
+
+
+def test_app_server_drains_large_stderr_with_bounded_redacted_capture(tmp_path):
+    script = (
+        "import sys\n"
+        "sys.stderr.write('x' * 300000 + ' Authorization: Bearer private-sentinel')\n"
+        "sys.stderr.flush()\n"
+        "sys.stdin.readline()\n"
+        "sys.exit(44)\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {}, timeout=3)
+    finally:
+        client.stop()
+
+    assert "category=child_exit" in str(raised.value)
+    assert "exit_status=44" in str(raised.value)
+    assert "private-sentinel" not in str(raised.value)
+    assert client._stderr_bytes_drained >= 300_000
+    assert len(client._stderr_tail) <= bridge._MAX_APP_SERVER_STDERR_BYTES
+
+
+@pytest.mark.parametrize(
+    "response_line",
+    [
+        "not-json PRIVATE_RESPONSE_TEXT",
+        '{"jsonrpc":"2.0","id":1,"result":"PRIVATE_RESPONSE_TEXT"}',
+    ],
+)
+def test_app_server_malformed_response_is_sanitized_and_fails_promptly(tmp_path, response_line):
+    script = (
+        "import sys\n"
+        "sys.stdin.readline()\n"
+        f"sys.stdout.write({(response_line + chr(10))!r})\n"
+        "sys.stdout.flush()\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {}, timeout=3)
+    finally:
+        client.stop()
+
+    assert "category=malformed_response" in str(raised.value)
+    assert "PRIVATE_RESPONSE_TEXT" not in str(raised.value)
+
+
+def test_app_server_rpc_rejection_does_not_leak_host_error_text(tmp_path):
+    script = (
+        "import json,sys\n"
+        "request=json.loads(sys.stdin.readline())\n"
+        "response={'jsonrpc':'2.0','id':request['id'],'error':"
+        "{'code':-32601,'message':'Authorization: Bearer private-sentinel'}}\n"
+        "print(json.dumps(response),flush=True)\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {}, timeout=3)
+    finally:
+        client.stop()
+
+    assert "method=initialize" in str(raised.value)
+    assert "category=rpc_rejected" in str(raised.value)
+    assert "rpc_code=-32601" in str(raised.value)
+    assert "private-sentinel" not in str(raised.value)
 
 
 def _completed_messages(output: dict[str, object] | None = None):
@@ -568,8 +757,12 @@ def test_primary_execution_failure_survives_snapshot_and_cleanup_errors(tmp_path
     calls = 0
 
     class BrokenClient(FakeClient):
-        def next_message(self, *, timeout: float):
-            raise RuntimeError("primary host failure")
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            self.requests.append((method, params))
+            raise bridge.CodexAppServerRpcError(
+                "Codex App Server RPC diagnostic: method=initialize "
+                "category=child_exit elapsed_ms=12 exit_status=33"
+            )
 
         def stop(self) -> None:
             raise RuntimeError("cleanup failure")
@@ -586,7 +779,8 @@ def test_primary_execution_failure_survives_snapshot_and_cleanup_errors(tmp_path
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert receipt.side_effect_class is SpecialistSideEffectClass.UNKNOWN
     assert receipt.reason_code == "HOST_EXECUTION_FAILED_EFFECTS_UNVERIFIED"
-    assert "primary host failure" in receipt.output
+    assert "method=initialize category=child_exit" in receipt.output
+    assert "exit_status=33" in receipt.output
     assert "cleanup failure" in receipt.output
     assert "post-run snapshot unavailable" in receipt.output
 

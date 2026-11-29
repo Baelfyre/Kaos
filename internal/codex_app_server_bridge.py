@@ -67,10 +67,65 @@ _OUTPUT_SCHEMA = {
 _MAX_IGNORED_SNAPSHOT_FILES = 10_000
 _MAX_IGNORED_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
 _MAX_IGNORED_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024
+_MAX_APP_SERVER_STDERR_BYTES = 16 * 1024
+_APP_SERVER_STDERR_READ_BYTES = 4096
+_MAX_RPC_DIAGNOSTIC_ELAPSED_MS = 60_000
+_RPC_WAIT_POLL_SECONDS = 0.05
 
 
 class CodexAppServerError(RuntimeError):
     pass
+
+
+class CodexAppServerRpcError(CodexAppServerError):
+    """Sanitized failure returned by an App Server JSON-RPC request."""
+
+
+class CodexAppServerRpcTimeout(TimeoutError):
+    """An App Server JSON-RPC request exceeded its bounded deadline."""
+
+
+def _rpc_diagnostic(
+    method: str,
+    category: str,
+    *,
+    started_at: float,
+    exit_status: int | None,
+    rpc_code: int | float | None = None,
+) -> str:
+    safe_method = (
+        method
+        if isinstance(method, str)
+        and 0 < len(method) <= 80
+        and all(
+            character.isascii() and (character.isalnum() or character in "._/-")
+            for character in method
+        )
+        else "unknown"
+    )
+    safe_categories = {
+        "child_exit",
+        "child_eof",
+        "malformed_response",
+        "rpc_rejected",
+        "rpc_timeout",
+        "transport_error",
+    }
+    safe_category = category if category in safe_categories else "transport_error"
+    elapsed_ms = min(
+        _MAX_RPC_DIAGNOSTIC_ELAPSED_MS,
+        max(0, int((time.monotonic() - started_at) * 1000)),
+    )
+    parts = [
+        "Codex App Server RPC diagnostic:",
+        f"method={safe_method}",
+        f"category={safe_category}",
+        f"elapsed_ms={elapsed_ms}",
+        f"exit_status={exit_status if isinstance(exit_status, int) else 'unknown'}",
+    ]
+    if isinstance(rpc_code, (int, float)) and not isinstance(rpc_code, bool):
+        parts.append(f"rpc_code={rpc_code}")
+    return " ".join(parts)
 
 
 @dataclass(slots=True)
@@ -608,6 +663,12 @@ class _JsonlAppServer:
         self._responses: dict[int, dict[str, Any]] = {}
         self._condition = threading.Condition()
         self._request_id = 0
+        self._pending_request_id: int | None = None
+        self._reader_error: str | None = None
+        self._stdout_eof = False
+        self._stderr_tail = bytearray()
+        self._stderr_bytes_drained = 0
+        self._reader_threads: list[threading.Thread] = []
 
     def start(self) -> None:
         self.proc = subprocess.Popen(
@@ -622,28 +683,115 @@ class _JsonlAppServer:
             bufsize=1,
             shell=False,
         )
-        threading.Thread(target=self._read_stdout, daemon=True).start()
+        self._reader_threads = [
+            threading.Thread(target=self._drain_stderr, daemon=True),
+            threading.Thread(target=self._read_stdout, daemon=True),
+        ]
+        for reader in self._reader_threads:
+            reader.start()
+
+    def _set_reader_error(self, category: str) -> None:
+        with self._condition:
+            if self._reader_error is None:
+                self._reader_error = category
+            self._condition.notify_all()
+
+    def _drain_stderr(self) -> None:
+        assert self.proc and self.proc.stderr
+        stream = getattr(self.proc.stderr, "buffer", self.proc.stderr)
+        read_chunk = getattr(stream, "read1", stream.read)
+        try:
+            while True:
+                chunk = read_chunk(_APP_SERVER_STDERR_READ_BYTES)
+                if not chunk:
+                    return
+                if isinstance(chunk, str):
+                    chunk = chunk.encode("utf-8", errors="replace")
+                self._stderr_bytes_drained = min(
+                    2_147_483_647,
+                    self._stderr_bytes_drained + len(chunk),
+                )
+                if len(chunk) >= _MAX_APP_SERVER_STDERR_BYTES:
+                    self._stderr_tail[:] = chunk[-_MAX_APP_SERVER_STDERR_BYTES:]
+                    continue
+                excess = len(self._stderr_tail) + len(chunk) - _MAX_APP_SERVER_STDERR_BYTES
+                if excess > 0:
+                    del self._stderr_tail[:excess]
+                self._stderr_tail.extend(chunk)
+        except (OSError, ValueError):
+            return
 
     def _read_stdout(self) -> None:
         assert self.proc and self.proc.stdout
-        for line in self.proc.stdout:
-            text = line.strip()
-            if not text:
-                continue
-            try:
-                message = json.loads(text)
-            except json.JSONDecodeError:
-                self.messages.put({"_protocol_error": "invalid JSON from Codex App Server"})
-                continue
-            if isinstance(message, dict) and isinstance(message.get("id"), int) and (
-                "result" in message or "error" in message
-            ):
+        try:
+            for line in self.proc.stdout:
+                text = line.strip()
+                if not text:
+                    continue
+                try:
+                    message = json.loads(text)
+                except (json.JSONDecodeError, UnicodeError):
+                    self._set_reader_error("malformed_response")
+                    continue
+                if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                    self._set_reader_error("malformed_response")
+                    continue
+
+                if "id" not in message:
+                    method = message.get("method")
+                    params = message.get("params", {})
+                    if isinstance(method, str) and method and isinstance(params, (dict, list)):
+                        self.messages.put(message)
+                    else:
+                        self._set_reader_error("malformed_response")
+                    continue
+
+                message_id = message.get("id")
+                if not isinstance(message_id, int) or isinstance(message_id, bool):
+                    self._set_reader_error("malformed_response")
+                    continue
+
+                if "method" in message:
+                    if isinstance(message.get("method"), str) and message.get("method"):
+                        self.messages.put(message)
+                    else:
+                        self._set_reader_error("malformed_response")
+                    continue
+
+                has_result = "result" in message
+                has_error = "error" in message
+                if has_result == has_error:
+                    self._set_reader_error("malformed_response")
+                    continue
+                if has_result and not isinstance(message.get("result"), dict):
+                    self._set_reader_error("malformed_response")
+                    continue
+                if has_error:
+                    error = message.get("error")
+                    code = error.get("code") if isinstance(error, dict) else None
+                    error_message = error.get("message") if isinstance(error, dict) else None
+                    if (
+                        not isinstance(code, (int, float))
+                        or isinstance(code, bool)
+                        or not isinstance(error_message, str)
+                    ):
+                        self._set_reader_error("malformed_response")
+                        continue
+
                 with self._condition:
-                    self._responses[int(message["id"])] = message
+                    if self._reader_error is not None or message_id != self._pending_request_id:
+                        if self._reader_error is None:
+                            self._reader_error = "malformed_response"
+                    else:
+                        self._responses[message_id] = message
                     self._condition.notify_all()
-            elif isinstance(message, dict):
-                self.messages.put(message)
-        self.messages.put({"_eof": True})
+        except (OSError, ValueError):
+            self._set_reader_error("transport_error")
+        finally:
+            with self._condition:
+                self._stdout_eof = True
+                self._condition.notify_all()
+            self.messages.put({"_eof": True})
 
     def _send(self, payload: dict[str, Any]) -> None:
         if not self.proc or not self.proc.stdin:
@@ -652,21 +800,118 @@ class _JsonlAppServer:
         self.proc.stdin.flush()
 
     def request(self, method: str, params: dict[str, Any], *, timeout: int) -> dict[str, Any]:
+        started_at = time.monotonic()
         self._request_id += 1
         request_id = self._request_id
-        self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
-        deadline = time.monotonic() + timeout
         with self._condition:
-            while request_id not in self._responses:
-                remaining = deadline - time.monotonic()
+            if self._pending_request_id is not None:
+                raise CodexAppServerRpcError(
+                    _rpc_diagnostic(
+                        method,
+                        "transport_error",
+                        started_at=started_at,
+                        exit_status=self.proc.poll() if self.proc else None,
+                    )
+                )
+            self._pending_request_id = request_id
+        try:
+            try:
+                self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+            except (BrokenPipeError, CodexAppServerError, OSError, ValueError):
+                exit_status = self.proc.poll() if self.proc else None
+                category = "child_exit" if exit_status is not None else "transport_error"
+                raise CodexAppServerRpcError(
+                    _rpc_diagnostic(
+                        method,
+                        category,
+                        started_at=started_at,
+                        exit_status=exit_status,
+                    )
+                ) from None
+
+            deadline = started_at + max(0, timeout)
+            process_exit_seen_at: float | None = None
+            while True:
+                with self._condition:
+                    message = self._responses.pop(request_id, None)
+                    reader_error = self._reader_error
+                    stdout_eof = self._stdout_eof
+                if message is not None:
+                    if "error" in message:
+                        rpc_error = message["error"]
+                        raise CodexAppServerRpcError(
+                            _rpc_diagnostic(
+                                method,
+                                "rpc_rejected",
+                                started_at=started_at,
+                                exit_status=self.proc.poll() if self.proc else None,
+                                rpc_code=rpc_error.get("code"),
+                            )
+                        )
+                    return message["result"]
+
+                if reader_error is not None:
+                    diagnostic = _rpc_diagnostic(
+                        method,
+                        "malformed_response" if reader_error == "malformed_response" else "transport_error",
+                        started_at=started_at,
+                        exit_status=self.proc.poll() if self.proc else None,
+                    )
+                    raise CodexAppServerRpcError(diagnostic)
+
+                exit_status = self.proc.poll() if self.proc else None
+                if stdout_eof:
+                    if self.proc is not None and exit_status is None:
+                        try:
+                            exit_status = self.proc.wait(timeout=0.1)
+                        except subprocess.TimeoutExpired:
+                            exit_status = self.proc.poll()
+                    category = "child_exit" if exit_status is not None else "child_eof"
+                    raise CodexAppServerRpcError(
+                        _rpc_diagnostic(
+                            method,
+                            category,
+                            started_at=started_at,
+                            exit_status=exit_status,
+                        )
+                    )
+
+                now = time.monotonic()
+                if exit_status is not None:
+                    if process_exit_seen_at is None:
+                        process_exit_seen_at = now
+                    elif now - process_exit_seen_at >= _RPC_WAIT_POLL_SECONDS * 2:
+                        raise CodexAppServerRpcError(
+                            _rpc_diagnostic(
+                                method,
+                                "child_exit",
+                                started_at=started_at,
+                                exit_status=exit_status,
+                            )
+                        )
+                remaining = deadline - now
                 if remaining <= 0:
-                    raise CodexAppServerError(f"App Server request timed out: {method}")
-                self._condition.wait(remaining)
-            message = self._responses.pop(request_id)
-        if "error" in message:
-            raise CodexAppServerError(f"App Server request failed: {method}: {message['error']}")
-        result = message.get("result")
-        return result if isinstance(result, dict) else {}
+                    raise CodexAppServerRpcTimeout(
+                        _rpc_diagnostic(
+                            method,
+                            "rpc_timeout",
+                            started_at=started_at,
+                            exit_status=exit_status,
+                        )
+                    )
+                wait_seconds = min(remaining, _RPC_WAIT_POLL_SECONDS)
+                if process_exit_seen_at is not None:
+                    wait_seconds = min(
+                        wait_seconds,
+                        max(0.001, (_RPC_WAIT_POLL_SECONDS * 2) - (now - process_exit_seen_at)),
+                    )
+                with self._condition:
+                    self._condition.wait(wait_seconds)
+        finally:
+            with self._condition:
+                if self._pending_request_id == request_id:
+                    self._pending_request_id = None
+                self._responses.pop(request_id, None)
 
     def notify(self, method: str, params: dict[str, Any]) -> None:
         self._send({"jsonrpc": "2.0", "method": method, "params": params})
@@ -690,6 +935,14 @@ class _JsonlAppServer:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait(timeout=5)
+        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except (OSError, ValueError):
+                    pass
+        for reader in self._reader_threads:
+            reader.join(timeout=0.25)
 
 
 ClientFactory = Callable[[list[str], Path], Any]
