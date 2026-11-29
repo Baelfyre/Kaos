@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -38,9 +39,21 @@ class FakeClient:
         if method == "initialize":
             return {"userAgent": "fake-codex"}
         if method == "thread/start":
-            return {"thread": {"id": "thread-1"}}
+            return {
+                "thread": {"id": "thread-1"},
+                "model": params["model"],
+                "reasoningEffort": None,
+                "approvalPolicy": "never",
+                "sandbox": {"type": "readOnly", "networkAccess": False},
+            }
         if method == "turn/start":
-            return {"turn": {"id": "turn-1"}}
+            return {
+                "turn": {
+                    "id": "turn-1",
+                    "model": params["model"],
+                    "effort": params.get("effort"),
+                }
+            }
         if method == "turn/interrupt":
             self.interrupted = True
             return {}
@@ -150,18 +163,29 @@ def _completed_messages(output: dict[str, object] | None = None):
         "non_mutating": True,
     }
     return [
-        {"method": "item/started", "params": {"item": {"type": "commandExecution"}}},
-        {"method": "item/completed", "params": {"item": {"type": "commandExecution"}}},
+        {
+            "method": "item/started",
+            "params": {"threadId": "thread-1", "turnId": "turn-1", "item": {"type": "commandExecution"}},
+        },
+        {
+            "method": "item/completed",
+            "params": {"threadId": "thread-1", "turnId": "turn-1", "item": {"type": "commandExecution"}},
+        },
         {
             "method": "item/completed",
             "params": {
+                "threadId": "thread-1",
+                "turnId": "turn-1",
                 "item": {
                     "type": "agentMessage",
                     "text": json.dumps(payload, sort_keys=True),
                 }
             },
         },
-        {"method": "turn/completed", "params": {"turn": {"status": "completed"}}},
+        {
+            "method": "turn/completed",
+            "params": {"threadId": "thread-1", "turn": {"id": "turn-1", "status": "completed"}},
+        },
     ]
 
 
@@ -203,6 +227,8 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert receipt.reason_code == "CODEX_READ_ONLY_SPECIALIST_COMPLETED"
     assert receipt.request_id == request.request_id
     assert receipt.request_digest == request.request_digest
+    assert receipt.run_id == request.run_id
+    assert receipt.host_execution_id == "codex-app-server.thread-1.turn-1"
     assert receipt.specialist == "scribe"
     assert receipt.command_name == "review-docs"
     assert receipt.engine_id == bridge.ENGINE_ID
@@ -220,6 +246,7 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert "mcp_servers={}" in engine.last_host_command
     assert "mcp_servers.kaos.enabled=false" in engine.last_host_command
     assert "mcp_servers.orchestra.enabled=false" in engine.last_host_command
+    assert "agents.enabled=false" in engine.last_host_command
     assert 'web_search="disabled"' in engine.last_host_command
     assert 'sandbox_mode="read-only"' in engine.last_host_command
 
@@ -240,7 +267,19 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
 def test_reasoning_effort_is_forwarded_only_when_configured(tmp_path):
     root = _root(tmp_path)
     FakeClient.messages = _completed_messages()
-    engine = _engine(root, config=bridge.CodexAppServerConfig(reasoning_effort="high"))
+
+    class ReasoningEffortClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            result = super().request(method, params, timeout=timeout)
+            if method == "thread/start":
+                result["reasoningEffort"] = "high"
+            return result
+
+    engine = _engine(
+        root,
+        client_factory=ReasoningEffortClient,
+        config=bridge.CodexAppServerConfig(reasoning_effort="high"),
+    )
     receipt = engine.execute(_request(root))
     assert receipt.status is SpecialistExecutionStatus.COMPLETED
     client = FakeClient.instances[-1]
@@ -382,6 +421,109 @@ def test_repository_snapshot_includes_ignored_file_content(tmp_path):
     ]
 
 
+def test_ignored_snapshot_fingerprints_symlink_target_without_following_it(tmp_path):
+    root = tmp_path / "snapshot-root"
+    root.mkdir()
+    external = tmp_path / "outside.txt"
+    external.write_text("outside content", encoding="utf-8")
+    link = root / "ignored-link"
+    try:
+        link.symlink_to(external)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symbolic links are unavailable: {exc}")
+
+    _relative, candidate = bridge._ignored_file_path(root, "ignored-link")
+    fingerprint, size = bridge._ignored_file_fingerprint(candidate)
+
+    target = os.fsencode(os.readlink(link))
+    assert fingerprint == f"link:{sha256(target).hexdigest()}"
+    assert size == len(target)
+    assert fingerprint != f"file:{sha256(external.read_bytes()).hexdigest()}"
+
+
+def test_ignored_snapshot_rejects_junction_like_parent(tmp_path, monkeypatch):
+    root = tmp_path / "snapshot-root"
+    parent = root / "linked-parent"
+    parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        bridge.os.path,
+        "isjunction",
+        lambda value: Path(value) == parent,
+        raising=False,
+    )
+
+    with pytest.raises(bridge.CodexAppServerError, match="linked or non-directory parent"):
+        bridge._ignored_file_path(root, "linked-parent/file.bin")
+
+
+@pytest.mark.parametrize(
+    ("limit_name", "limit", "paths", "contents", "message"),
+    [
+        ("_MAX_IGNORED_SNAPSHOT_FILES", 1, ("a.bin", "b.bin"), (b"a", b"b"), "file-count limit"),
+        ("_MAX_IGNORED_SNAPSHOT_FILE_BYTES", 2, ("a.bin",), (b"abc",), "per-file size limit"),
+        ("_MAX_IGNORED_SNAPSHOT_TOTAL_BYTES", 3, ("a.bin", "b.bin"), (b"ab", b"cd"), "total size limit"),
+    ],
+)
+def test_ignored_snapshot_enforces_inventory_limits(
+    tmp_path, monkeypatch, limit_name, limit, paths, contents, message
+):
+    root = tmp_path / "snapshot-root"
+    root.mkdir()
+    for name, content in zip(paths, contents, strict=True):
+        (root / name).write_bytes(content)
+    monkeypatch.setattr(bridge, limit_name, limit)
+    listing = b"\0".join(os.fsencode(path) for path in paths) + b"\0"
+    monkeypatch.setattr(bridge, "_run_git_bytes", lambda _root, *_args: listing)
+
+    with pytest.raises(bridge.CodexAppServerError, match=message):
+        bridge._ignored_file_snapshot(root)
+
+
+def test_ignored_snapshot_fails_when_file_inventory_changes_during_capture(tmp_path, monkeypatch):
+    root = tmp_path / "snapshot-root"
+    root.mkdir()
+    (root / "ignored.bin").write_bytes(b"content")
+    calls = 0
+
+    def changing_inventory(_root, *_args):
+        nonlocal calls
+        calls += 1
+        return b"ignored.bin\0" if calls == 1 else b""
+
+    monkeypatch.setattr(bridge, "_run_git_bytes", changing_inventory)
+
+    with pytest.raises(bridge.CodexAppServerError, match="list changed while its snapshot"):
+        bridge._ignored_file_snapshot(root)
+
+
+def test_repository_snapshot_detects_same_size_ignored_file_race(tmp_path, monkeypatch):
+    root = tmp_path / "snapshot-race-repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Codex test")
+    _git(root, "config", "user.email", "codex-test@example.invalid")
+    (root / ".gitignore").write_text("ignored.bin\n", encoding="utf-8")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-q", "-m", "baseline")
+    ignored = root / "ignored.bin"
+    ignored.write_bytes(b"first")
+    original_snapshot = bridge._ignored_file_snapshot
+    calls = 0
+
+    def racing_snapshot(repo_root: Path) -> str:
+        nonlocal calls
+        calls += 1
+        result = original_snapshot(repo_root)
+        if calls == 1:
+            ignored.write_bytes(b"other")
+        return result
+
+    monkeypatch.setattr(bridge, "_ignored_file_snapshot", racing_snapshot)
+
+    with pytest.raises(bridge.CodexAppServerError, match="repository state changed while its snapshot"):
+        bridge._repo_snapshot(root)
+
+
 def test_ignored_file_change_is_reported_in_failure_receipt(tmp_path):
     root = _root(tmp_path)
     before = _snapshot()
@@ -453,7 +595,14 @@ def test_primary_execution_failure_survives_snapshot_and_cleanup_errors(tmp_path
 def test_denied_host_activity_interrupts_and_fails_closed(tmp_path, item_type):
     root = _root(tmp_path)
     FakeClient.messages = [
-        {"method": "item/started", "params": {"item": {"type": item_type}}},
+        {
+            "method": "item/started",
+            "params": {
+                "threadId": "thread-1",
+                "turnId": "turn-1",
+                "item": {"type": item_type},
+            },
+        },
     ]
     engine = _engine(root)
     receipt = engine.execute(_request(root))
@@ -483,7 +632,10 @@ def test_server_approval_request_is_cancelled_and_fails_closed(tmp_path):
 def test_nonempty_diff_interrupts_and_fails_closed(tmp_path):
     root = _root(tmp_path)
     FakeClient.messages = [
-        {"method": "turn/diff/updated", "params": {"diff": "+mutated"}},
+        {
+            "method": "turn/diff/updated",
+            "params": {"threadId": "thread-1", "turnId": "turn-1", "diff": "+mutated"},
+        },
     ]
     engine = _engine(root)
     receipt = engine.execute(_request(root))
@@ -497,9 +649,9 @@ def test_nonempty_diff_interrupts_and_fails_closed(tmp_path):
     [
         [{"_eof": True}],
         [{"_protocol_error": "bad-jsonl"}],
-        [{"method": "turn/completed", "params": {"turn": "bad"}}],
-        [{"method": "turn/completed", "params": {"turn": {"status": "failed"}}}],
-        [{"method": "turn/completed", "params": {"turn": {"status": "completed"}}}],
+        [{"method": "turn/completed", "params": {"threadId": "thread-1", "turn": "bad"}}],
+        [{"method": "turn/completed", "params": {"threadId": "thread-1", "turn": {"id": "turn-1", "status": "failed"}}}],
+        [{"method": "turn/completed", "params": {"threadId": "thread-1", "turn": {"id": "turn-1", "status": "completed"}}}],
     ],
 )
 def test_terminal_protocol_failures_are_not_success(tmp_path, messages):
@@ -528,7 +680,7 @@ def test_non_mutating_output_flag_is_required(tmp_path):
         {
             "summary": "analysis",
             "findings": [],
-            "evidence": [],
+            "evidence": ["README.md"],
             "non_mutating": False,
         }
     )
@@ -543,11 +695,161 @@ def test_malformed_json_output_fails_closed(tmp_path):
     FakeClient.messages = [
         {
             "method": "item/completed",
-            "params": {"item": {"type": "agentMessage", "text": "not-json"}},
+            "params": {
+                "threadId": "thread-1",
+                "turnId": "turn-1",
+                "item": {"type": "agentMessage", "text": "not-json"},
+            },
         },
-        {"method": "turn/completed", "params": {"turn": {"status": "completed"}}},
+        {
+            "method": "turn/completed",
+            "params": {"threadId": "thread-1", "turn": {"id": "turn-1", "status": "completed"}},
+        },
     ]
     engine = _engine(root)
     receipt = engine.execute(_request(root))
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert receipt.reason_code == "HOST_CONSTRAINT_UNENFORCEABLE"
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        {"non_mutating": True},
+        {"summary": "analysis", "findings": [], "evidence": [], "non_mutating": True},
+        {"summary": "", "findings": [], "evidence": ["README.md"], "non_mutating": True},
+        {"summary": "analysis", "findings": "none", "evidence": ["README.md"], "non_mutating": True},
+        {"summary": "analysis", "findings": [], "evidence": [""], "non_mutating": True},
+        {"summary": "analysis", "findings": [], "evidence": ["README.md"], "non_mutating": True, "extra": "field"},
+    ],
+)
+def test_incomplete_or_unrecognized_output_never_completes(tmp_path, output):
+    root = _root(tmp_path)
+    FakeClient.messages = _completed_messages(output)
+
+    receipt = _engine(root).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+
+
+def test_unrecognized_host_item_fails_closed(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.messages = [
+        {
+            "method": "item/started",
+            "params": {
+                "threadId": "thread-1",
+                "turnId": "turn-1",
+                "item": {"type": "futureToolCall"},
+            },
+        }
+    ]
+
+    receipt = _engine(root).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "unrecognized host activity" in receipt.output
+    assert FakeClient.instances[-1].interrupted is True
+
+
+def test_unrelated_thread_message_cannot_complete_the_active_turn(tmp_path):
+    root = _root(tmp_path)
+    output = json.dumps(
+        {
+            "summary": "unrelated result",
+            "findings": [],
+            "evidence": ["README.md"],
+            "non_mutating": True,
+        }
+    )
+    FakeClient.messages = [
+        {
+            "method": "item/completed",
+            "params": {
+                "threadId": "other-thread",
+                "turnId": "other-turn",
+                "item": {"type": "agentMessage", "text": output},
+            },
+        },
+        {
+            "method": "turn/completed",
+            "params": {"threadId": "thread-1", "turn": {"id": "turn-1", "status": "completed"}},
+        },
+    ]
+
+    receipt = _engine(root).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "no final agent message" in receipt.output
+
+
+def test_model_reroute_fails_closed(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.messages = [
+        {
+            "method": "model/rerouted",
+            "params": {
+                "threadId": "thread-1",
+                "turnId": "turn-1",
+                "fromModel": "gpt-6-luna",
+                "toModel": "other-model",
+            },
+        }
+    ]
+
+    receipt = _engine(root).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "rerouted" in receipt.output
+    assert FakeClient.instances[-1].interrupted is True
+
+
+def test_thread_start_model_mismatch_fails_before_turn_start(tmp_path):
+    root = _root(tmp_path)
+
+    class MismatchedModelClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            result = super().request(method, params, timeout=timeout)
+            if method == "thread/start":
+                result["model"] = "unexpected-model"
+            return result
+
+    receipt = _engine(root, client_factory=MismatchedModelClient).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "did not confirm the requested model" in receipt.output
+    assert all(method != "turn/start" for method, _params in FakeClient.instances[-1].requests)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("reasoningEffort", "high", "requested reasoning effort"),
+        ("approvalPolicy", "on-request", "never-approval policy"),
+        ("sandbox", {"type": "readOnly", "networkAccess": True}, "read-only, network-disabled sandbox"),
+        ("sandbox", {"type": "workspaceWrite", "networkAccess": False}, "read-only, network-disabled sandbox"),
+        ("sandbox", None, "read-only, network-disabled sandbox"),
+    ],
+)
+def test_thread_start_policy_mismatch_fails_before_turn_start(tmp_path, field, value, message):
+    root = _root(tmp_path)
+    FakeClient.messages = _completed_messages()
+
+    class MismatchedPolicyClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            result = super().request(method, params, timeout=timeout)
+            if method == "thread/start":
+                result["reasoningEffort"] = "max"
+                result[field] = value
+            return result
+
+    receipt = _engine(
+        root,
+        client_factory=MismatchedPolicyClient,
+        config=bridge.CodexAppServerConfig(reasoning_effort="max"),
+    ).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert message in receipt.output
+    assert all(method != "turn/start" for method, _params in FakeClient.instances[-1].requests)

@@ -33,6 +33,16 @@ _DENIED_ITEM_TYPES = {
     "collabToolCall",
     "webSearch",
 }
+_ALLOWED_ITEM_TYPES = {
+    "agentMessage",
+    "commandExecution",
+    "reasoning",
+    "userMessage",
+    "plan",
+    "contextCompaction",
+    "enteredReviewMode",
+    "exitedReviewMode",
+}
 _APPROVAL_REQUESTS = {
     "item/commandExecution/requestApproval",
     "item/fileChange/requestApproval",
@@ -43,9 +53,13 @@ _OUTPUT_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "summary": {"type": "string"},
-        "findings": {"type": "array", "items": {"type": "string"}},
-        "evidence": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string", "minLength": 1},
+        "findings": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1},
+        },
         "non_mutating": {"type": "boolean"},
     },
     "required": ["summary", "findings", "evidence", "non_mutating"],
@@ -927,6 +941,8 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 'approval_policy="never"',
                 "-c",
                 'sandbox_mode="read-only"',
+                "-c",
+                "agents.enabled=false",
                 "app-server",
                 "--listen",
                 "stdio://",
@@ -959,6 +975,32 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 },
                 timeout=30,
             )
+            reported_model = thread.get("model")
+            if reported_model != self._config.model:
+                raise CodexAppServerError(
+                    "Codex App Server did not confirm the requested model selection"
+                )
+            reported_effort = thread.get("reasoningEffort")
+            if (
+                self._config.reasoning_effort is not None
+                and reported_effort != self._config.reasoning_effort
+            ):
+                raise CodexAppServerError(
+                    "Codex App Server did not confirm the requested reasoning effort"
+                )
+            if thread.get("approvalPolicy") != "never":
+                raise CodexAppServerError(
+                    "Codex App Server did not confirm the never-approval policy"
+                )
+            reported_sandbox = thread.get("sandbox")
+            if (
+                not isinstance(reported_sandbox, dict)
+                or reported_sandbox.get("type") != "readOnly"
+                or reported_sandbox.get("networkAccess") is not False
+            ):
+                raise CodexAppServerError(
+                    "Codex App Server did not confirm a read-only, network-disabled sandbox"
+                )
             thread_obj = thread.get("thread")
             if not isinstance(thread_obj, dict) or not thread_obj.get("id"):
                 raise CodexAppServerError("thread/start returned no thread id")
@@ -979,6 +1021,16 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             turn_obj = turn.get("turn")
             if not isinstance(turn_obj, dict) or not turn_obj.get("id"):
                 raise CodexAppServerError("turn/start returned no turn id")
+            reported_turn_model = turn_obj.get("model")
+            if reported_turn_model is not None and reported_turn_model != self._config.model:
+                raise CodexAppServerError("Codex App Server turn model did not match the requested model")
+            reported_turn_effort = turn_obj.get("effort", turn_obj.get("reasoningEffort"))
+            if (
+                self._config.reasoning_effort is not None
+                and reported_turn_effort is not None
+                and reported_turn_effort != self._config.reasoning_effort
+            ):
+                raise CodexAppServerError("Codex App Server turn effort did not match the requested effort")
             turn_id = str(turn_obj["id"])
 
             output, item_types = self._wait_for_turn(
@@ -1025,7 +1077,23 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             raise primary_error
 
         parsed = json.loads(output)
-        if not isinstance(parsed, dict) or parsed.get("non_mutating") is not True:
+        required_output_fields = {"summary", "findings", "evidence", "non_mutating"}
+        if not isinstance(parsed, dict) or set(parsed) != required_output_fields:
+            raise CodexAppServerError("host output did not match the required document-analysis schema")
+        summary = parsed.get("summary")
+        findings = parsed.get("findings")
+        evidence = parsed.get("evidence")
+        if (
+            not isinstance(summary, str)
+            or not summary.strip()
+            or not isinstance(findings, list)
+            or any(not isinstance(item, str) or not item.strip() for item in findings)
+            or not isinstance(evidence, list)
+            or not evidence
+            or any(not isinstance(item, str) or not item.strip() for item in evidence)
+        ):
+            raise CodexAppServerError("host output contained incomplete document analysis")
+        if parsed.get("non_mutating") is not True:
             raise CodexAppServerError("host output did not affirm the non-mutating boundary")
         normalized = json.dumps(parsed, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         host_execution_id = f"codex-app-server.{thread_id}.{turn_id}"
@@ -1097,29 +1165,43 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 raise CodexAppServerError(f"host requested authority escalation: {method}")
 
             if method in {"item/started", "item/completed"}:
+                if not self._matches_event_identity(params, thread_id=thread_id, turn_id=turn_id):
+                    continue
                 item = params.get("item")
-                if isinstance(item, dict):
-                    item_type = str(item.get("type") or "")
-                    if item_type:
-                        item_types.add(item_type)
-                    if item_type in _DENIED_ITEM_TYPES:
-                        self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
-                        raise CodexAppServerError(f"denied host activity observed: {item_type}")
-                    if method == "item/completed" and item_type == "agentMessage":
-                        text = item.get("text")
-                        if isinstance(text, str):
-                            agent_text = text
+                if not isinstance(item, dict) or not isinstance(item.get("type"), str) or not item["type"]:
+                    self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
+                    raise CodexAppServerError("host emitted a malformed turn item")
+                item_type = item["type"]
+                item_types.add(item_type)
+                if item_type in _DENIED_ITEM_TYPES:
+                    self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
+                    raise CodexAppServerError(f"denied host activity observed: {item_type}")
+                if item_type not in _ALLOWED_ITEM_TYPES:
+                    self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
+                    raise CodexAppServerError(f"unrecognized host activity observed: {item_type}")
+                if method == "item/completed" and item_type == "agentMessage":
+                    text = item.get("text")
+                    if isinstance(text, str):
+                        agent_text = text
 
             if method == "turn/diff/updated":
+                if not self._matches_event_identity(params, thread_id=thread_id, turn_id=turn_id):
+                    continue
                 diff = params.get("diff")
                 if isinstance(diff, str) and diff.strip():
                     self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
                     raise CodexAppServerError("non-empty diff observed during read-only execution")
 
             if method == "turn/completed":
+                event_thread_id = params.get("threadId")
+                if isinstance(event_thread_id, str) and event_thread_id != thread_id:
+                    continue
                 completed = params.get("turn")
                 if not isinstance(completed, dict):
                     raise CodexAppServerError("turn/completed payload was malformed")
+                completed_turn_id = completed.get("id")
+                if event_thread_id != thread_id or completed_turn_id != turn_id:
+                    raise CodexAppServerError("turn/completed did not match the active thread and turn")
                 status = str(completed.get("status") or "")
                 if status == "completed":
                     if agent_text is None:
@@ -1129,8 +1211,31 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                     raise CodexAppServerError("Codex host execution was interrupted")
                 raise CodexAppServerError(f"Codex host execution ended with status: {status or 'unknown'}")
 
+            if method == "model/rerouted":
+                if not self._matches_event_identity(params, thread_id=thread_id, turn_id=turn_id):
+                    continue
+                self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
+                raise CodexAppServerError("Codex App Server rerouted the requested model")
+
         self._interrupt(client, thread_id=thread_id, turn_id=turn_id)
         raise TimeoutError("Codex host execution exceeded the configured timeout")
+
+    @staticmethod
+    def _matches_event_identity(
+        params: dict[str, Any],
+        *,
+        thread_id: str,
+        turn_id: str,
+    ) -> bool:
+        event_thread_id = params.get("threadId")
+        event_turn_id = params.get("turnId")
+        if not isinstance(event_thread_id, str) or not event_thread_id:
+            raise CodexAppServerError("host turn event did not include a thread id")
+        if event_thread_id != thread_id:
+            return False
+        if not isinstance(event_turn_id, str) or not event_turn_id:
+            raise CodexAppServerError("host turn event did not include a turn id")
+        return event_turn_id == turn_id
 
     @staticmethod
     def _interrupt(client: Any, *, thread_id: str, turn_id: str) -> None:

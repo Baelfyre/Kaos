@@ -63,6 +63,7 @@ def test_execution_mode_is_validated_at_factory_construction() -> None:
         ROOT,
         execution_engine_factory=lambda: object(),  # type: ignore[return-value]
         execution_mode=SpecialistExecutionMode.HOST_NATIVE,
+        allowed_specialist_command_pairs=(("scribe", "review-docs"),),
     )
     with pytest.raises(TypeError):
         factory()
