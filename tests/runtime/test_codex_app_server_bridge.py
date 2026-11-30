@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -323,6 +324,41 @@ def test_host_command_output_capture_bounds_stdout_and_discards_stderr(tmp_path)
         )
 
     assert time.monotonic() - started_at < 2
+
+
+def test_host_command_capture_fails_closed_when_reader_is_interrupted(monkeypatch, tmp_path):
+    class BlockingPipe:
+        def __init__(self):
+            self.closed = threading.Event()
+
+        def read(self, _size):
+            self.closed.wait(timeout=3)
+            raise ValueError("synthetic concurrent close")
+
+        def close(self):
+            self.closed.set()
+
+    class ExitedProcess:
+        def __init__(self):
+            self.stdout = BlockingPipe()
+            self.returncode = 0
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+    monkeypatch.setattr(bridge.subprocess, "Popen", lambda *_args, **_kwargs: ExitedProcess())
+
+    with pytest.raises(bridge.CodexAppServerError, match="capture was incomplete"):
+        bridge._run_bounded_stdout_process(
+            ["synthetic-host"],
+            cwd=tmp_path,
+            timeout=2,
+            env={},
+            max_output_bytes=128,
+        )
 
 
 def test_app_server_bounds_stdout_line_size(tmp_path):

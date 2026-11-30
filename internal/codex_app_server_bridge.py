@@ -470,7 +470,8 @@ def _run_bounded_stdout_process(
 
     output = bytearray()
     output_exceeded = threading.Event()
-    reader_errors: list[OSError] = []
+    reader_interrupted = threading.Event()
+    reader_errors: list[Exception] = []
 
     def drain_stdout() -> None:
         assert process.stdout is not None
@@ -486,7 +487,7 @@ def _run_bounded_stdout_process(
                     output.extend(chunk[:available])
                 if len(chunk) > max(0, available):
                     output_exceeded.set()
-        except OSError as exc:
+        except Exception as exc:
             reader_errors.append(exc)
 
     reader = threading.Thread(target=drain_stdout, daemon=True)
@@ -517,9 +518,10 @@ def _run_bounded_stdout_process(
 
     reader.join(timeout=1)
     if reader.is_alive() and process.stdout is not None:
+        reader_interrupted.set()
         try:
             process.stdout.close()
-        except OSError:
+        except (OSError, ValueError):
             pass
         reader.join(timeout=0.25)
 
@@ -527,8 +529,8 @@ def _run_bounded_stdout_process(
         raise CodexAppServerError("host command output exceeded the configured size limit")
     if timed_out:
         raise TimeoutError("host command exceeded its bounded deadline")
-    if reader_errors:
-        raise CodexAppServerError("host command output could not be read") from None
+    if reader_errors or reader_interrupted.is_set():
+        raise CodexAppServerError("host command output capture was incomplete") from None
     if reader.is_alive():
         raise CodexAppServerError("host command output reader did not stop")
     return bytes(output), process.returncode or 0
