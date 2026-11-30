@@ -515,10 +515,10 @@ def _verify_no_effective_mcp_servers(
 
 
 def _run_git_bytes(root: Path, *args: str) -> bytes:
-    env = os.environ.copy()
+    env = _codex_child_environment()
     env["GIT_OPTIONAL_LOCKS"] = "0"
     completed = subprocess.run(
-        ["git", "-C", str(root), *args],
+        ["git", "-C", str(root), "-c", "core.fsmonitor=false", *args],
         cwd=str(root),
         capture_output=True,
         check=False,

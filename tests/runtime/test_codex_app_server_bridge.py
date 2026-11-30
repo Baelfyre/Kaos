@@ -432,6 +432,33 @@ def test_codex_cli_runner_receives_only_allowlisted_environment(monkeypatch):
     assert "OPENAI_API_KEY" not in child_environment
 
 
+def test_repository_snapshot_git_process_receives_filtered_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", "safe-path")
+    monkeypatch.setenv("OPENAI_API_KEY", "PRIVATE_API_KEY_SENTINEL")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "private-helper")
+    captured: dict[str, object] = {}
+
+    def fake_run(args, **kwargs):
+        captured["args"] = args
+        captured.update(kwargs)
+        return subprocess.CompletedProcess(args=args, returncode=0, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
+
+    assert bridge._run_git_bytes(tmp_path, "status", "--porcelain") == b""
+
+    child_environment = captured["env"]
+    assert child_environment["PATH"] == "safe-path"
+    assert child_environment["GIT_OPTIONAL_LOCKS"] == "0"
+    assert "OPENAI_API_KEY" not in child_environment
+    assert "GIT_CONFIG_COUNT" not in child_environment
+    assert "GIT_CONFIG_KEY_0" not in child_environment
+    assert "GIT_CONFIG_VALUE_0" not in child_environment
+    assert captured["args"][3:5] == ["-c", "core.fsmonitor=false"]
+
+
 def test_powershell_cli_launcher_does_not_bypass_execution_policy(tmp_path, monkeypatch):
     if os.name != "nt":
         pytest.skip("Windows launcher resolution is platform-specific")
