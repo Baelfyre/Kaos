@@ -74,6 +74,9 @@ _APP_SERVER_STDERR_READ_BYTES = 4096
 _MAX_APP_SERVER_STDOUT_LINE_BYTES = 1024 * 1024
 _MAX_APP_SERVER_QUEUED_MESSAGES = 32
 _MAX_APP_SERVER_REQUEST_CHARS = 64 * 1024 * 1024
+_MAX_HOST_COMMAND_OUTPUT_BYTES = 4 * 1024 * 1024
+_MAX_GIT_COMMAND_OUTPUT_BYTES = 64 * 1024 * 1024
+_COMMAND_OUTPUT_READ_BYTES = 64 * 1024
 _APP_SERVER_SEND_TIMEOUT_SECONDS = 5.0
 _MAX_RPC_DIAGNOSTIC_ELAPSED_MS = 60_000
 _RPC_WAIT_POLL_SECONDS = 0.05
@@ -444,22 +447,104 @@ def _bounded_json_size(value: Any, *, limit: int) -> int:
     return estimated_size
 
 
+def _run_bounded_stdout_process(
+    args: list[str],
+    *,
+    cwd: Path | None,
+    timeout: float,
+    env: dict[str, str],
+    max_output_bytes: int,
+) -> tuple[bytes, int]:
+    try:
+        process = subprocess.Popen(
+            args,
+            cwd=str(cwd) if cwd else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            bufsize=0,
+            shell=False,
+            env=env,
+        )
+    except OSError:
+        raise CodexAppServerError("host command could not be started") from None
+
+    output = bytearray()
+    output_exceeded = threading.Event()
+    reader_errors: list[OSError] = []
+
+    def drain_stdout() -> None:
+        assert process.stdout is not None
+        stream = getattr(process.stdout, "buffer", process.stdout)
+        read_chunk = getattr(stream, "read1", stream.read)
+        try:
+            while True:
+                chunk = read_chunk(_COMMAND_OUTPUT_READ_BYTES)
+                if not chunk:
+                    return
+                available = max_output_bytes - len(output)
+                if available > 0:
+                    output.extend(chunk[:available])
+                if len(chunk) > max(0, available):
+                    output_exceeded.set()
+        except OSError as exc:
+            reader_errors.append(exc)
+
+    reader = threading.Thread(target=drain_stdout, daemon=True)
+    reader.start()
+    deadline = time.monotonic() + max(0, timeout)
+    timed_out = False
+    while process.poll() is None:
+        if output_exceeded.is_set():
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            timed_out = True
+            break
+        output_exceeded.wait(min(remaining, 0.01))
+
+    if process.poll() is None:
+        try:
+            process.terminate()
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=1)
+    else:
+        process.wait()
+
+    reader.join(timeout=1)
+    if reader.is_alive() and process.stdout is not None:
+        try:
+            process.stdout.close()
+        except OSError:
+            pass
+        reader.join(timeout=0.25)
+
+    if output_exceeded.is_set():
+        raise CodexAppServerError("host command output exceeded the configured size limit")
+    if timed_out:
+        raise TimeoutError("host command exceeded its bounded deadline")
+    if reader_errors:
+        raise CodexAppServerError("host command output could not be read") from None
+    if reader.is_alive():
+        raise CodexAppServerError("host command output reader did not stop")
+    return bytes(output), process.returncode or 0
+
+
 def _run_text(args: list[str], *, cwd: Path | None = None, timeout: int = 30) -> str:
-    completed = subprocess.run(
+    stdout, returncode = _run_bounded_stdout_process(
         args,
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        shell=False,
-        check=False,
+        cwd=cwd,
         timeout=timeout,
+        max_output_bytes=_MAX_HOST_COMMAND_OUTPUT_BYTES,
         env=_codex_child_environment(),
     )
-    if completed.returncode != 0:
-        raise CodexAppServerError(f"host command failed with exit status {completed.returncode}")
-    return (completed.stdout or "").strip()
+    if returncode != 0:
+        raise CodexAppServerError(f"host command failed with exit status {returncode}")
+    return stdout.decode("utf-8", errors="replace").strip()
 
 
 _READ_ONLY_HOST_CONFIG_ARGS = (
@@ -517,20 +602,18 @@ def _verify_no_effective_mcp_servers(
 def _run_git_bytes(root: Path, *args: str) -> bytes:
     env = _codex_child_environment()
     env["GIT_OPTIONAL_LOCKS"] = "0"
-    completed = subprocess.run(
+    stdout, returncode = _run_bounded_stdout_process(
         ["git", "-C", str(root), "-c", "core.fsmonitor=false", *args],
-        cwd=str(root),
-        capture_output=True,
-        check=False,
-        env=env,
-        shell=False,
+        cwd=root,
         timeout=30,
+        env=env,
+        max_output_bytes=_MAX_GIT_COMMAND_OUTPUT_BYTES,
     )
-    if completed.returncode != 0:
+    if returncode != 0:
         raise CodexAppServerError(
-            f"repository snapshot command failed with exit status {completed.returncode}"
+            f"repository snapshot command failed with exit status {returncode}"
         )
-    return completed.stdout
+    return stdout
 
 
 def _run_git_text(root: Path, *args: str) -> str:

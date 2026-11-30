@@ -303,6 +303,28 @@ def test_app_server_does_not_start_a_late_write_after_serialization_deadline(tmp
     assert not client._writer_threads
 
 
+def test_host_command_output_capture_bounds_stdout_and_discards_stderr(tmp_path):
+    script = (
+        "import sys\n"
+        "sys.stderr.write('e' * (1024 * 1024))\n"
+        "sys.stderr.flush()\n"
+        "sys.stdout.write('x' * 4096)\n"
+        "sys.stdout.flush()\n"
+        "import time; time.sleep(5)\n"
+    )
+    started_at = time.monotonic()
+    with pytest.raises(bridge.CodexAppServerError, match="output exceeded"):
+        bridge._run_bounded_stdout_process(
+            [sys.executable, "-I", "-u", "-c", script],
+            cwd=tmp_path,
+            timeout=3,
+            env=bridge._codex_child_environment(),
+            max_output_bytes=128,
+        )
+
+    assert time.monotonic() - started_at < 2
+
+
 def test_app_server_bounds_stdout_line_size(tmp_path):
     script = (
         "import sys\n"
@@ -412,24 +434,15 @@ def test_app_server_child_receives_only_allowlisted_environment(tmp_path, monkey
 def test_codex_cli_runner_receives_only_allowlisted_environment(monkeypatch):
     monkeypatch.setenv("PATH", "safe-path")
     monkeypatch.setenv("OPENAI_API_KEY", "PRIVATE_API_KEY_SENTINEL")
-    captured: dict[str, object] = {}
+    script = (
+        "import json,os; "
+        "print(json.dumps({'path': os.environ.get('PATH'), "
+        "'api_key': os.environ.get('OPENAI_API_KEY')}))"
+    )
 
-    def fake_run(*_args, **kwargs):
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(
-            args=["codex", "--version"],
-            returncode=0,
-            stdout="codex test",
-            stderr="",
-        )
+    output = json.loads(bridge._run_text([sys.executable, "-I", "-c", script]))
 
-    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
-
-    assert bridge._run_text(["codex", "--version"]) == "codex test"
-
-    child_environment = captured["env"]
-    assert child_environment["PATH"] == "safe-path"
-    assert "OPENAI_API_KEY" not in child_environment
+    assert output == {"path": "safe-path", "api_key": None}
 
 
 def test_repository_snapshot_git_process_receives_filtered_environment(monkeypatch, tmp_path):
@@ -440,12 +453,23 @@ def test_repository_snapshot_git_process_receives_filtered_environment(monkeypat
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "private-helper")
     captured: dict[str, object] = {}
 
-    def fake_run(args, **kwargs):
+    class FakeProcess:
+        def __init__(self):
+            self.stdout = io.BytesIO()
+            self.returncode = 0
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+    def fake_popen(args, **kwargs):
         captured["args"] = args
         captured.update(kwargs)
-        return subprocess.CompletedProcess(args=args, returncode=0, stdout=b"", stderr=b"")
+        return FakeProcess()
 
-    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
+    monkeypatch.setattr(bridge.subprocess, "Popen", fake_popen)
 
     assert bridge._run_git_bytes(tmp_path, "status", "--porcelain") == b""
 
@@ -494,15 +518,21 @@ def test_oversized_specialist_source_is_rejected(tmp_path):
 def test_command_runner_failure_output_is_redacted_from_failure_receipt(tmp_path, monkeypatch):
     root = _root(tmp_path)
 
-    def failed_command(*_args, **_kwargs):
-        return subprocess.CompletedProcess(
-            args=["codex", "--version"],
-            returncode=23,
-            stdout="PRIVATE_STDOUT_SENTINEL",
-            stderr="Authorization: Bearer PRIVATE_STDERR_SENTINEL",
-        )
+    class FailedProcess:
+        def __init__(self):
+            self.stdout = io.BytesIO(b"PRIVATE_STDOUT_SENTINEL")
+            self.returncode = 23
 
-    monkeypatch.setattr(bridge.subprocess, "run", failed_command)
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+    def failed_command(*_args, **_kwargs):
+        return FailedProcess()
+
+    monkeypatch.setattr(bridge.subprocess, "Popen", failed_command)
     engine = _engine(
         root,
         command_runner=lambda args, **kwargs: bridge._run_text(args, **kwargs),
