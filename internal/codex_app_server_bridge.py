@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import stat
 import subprocess
@@ -67,10 +68,47 @@ _OUTPUT_SCHEMA = {
 _MAX_IGNORED_SNAPSHOT_FILES = 10_000
 _MAX_IGNORED_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
 _MAX_IGNORED_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024
+_MAX_SPECIALIST_SOURCE_BYTES = 1024 * 1024
 _MAX_APP_SERVER_STDERR_BYTES = 16 * 1024
 _APP_SERVER_STDERR_READ_BYTES = 4096
+_MAX_APP_SERVER_STDOUT_LINE_BYTES = 1024 * 1024
+_MAX_APP_SERVER_QUEUED_MESSAGES = 32
+_MAX_APP_SERVER_REQUEST_CHARS = 64 * 1024 * 1024
+_APP_SERVER_SEND_TIMEOUT_SECONDS = 5.0
 _MAX_RPC_DIAGNOSTIC_ELAPSED_MS = 60_000
 _RPC_WAIT_POLL_SECONDS = 0.05
+_CODEX_VERSION_PATTERN = re.compile(
+    r"codex-cli [0-9]+\.[0-9]+\.[0-9]+\Z",
+    re.ASCII,
+)
+_CODEX_CHILD_ENV_ALLOWLIST = frozenset(
+    {
+        "appdata",
+        "codex_home",
+        "comspec",
+        "homedrive",
+        "homepath",
+        "home",
+        "lang",
+        "lc_all",
+        "lc_ctype",
+        "localappdata",
+        "logname",
+        "no_color",
+        "pathext",
+        "path",
+        "programdata",
+        "systemroot",
+        "temp",
+        "term",
+        "tmp",
+        "user",
+        "username",
+        "userprofile",
+        "windir",
+        "xdg_config_home",
+    }
+)
 
 
 class CodexAppServerError(RuntimeError):
@@ -107,6 +145,7 @@ def _rpc_diagnostic(
         "child_exit",
         "child_eof",
         "malformed_response",
+        "resource_limit",
         "rpc_rejected",
         "rpc_timeout",
         "transport_error",
@@ -328,6 +367,83 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _codex_child_environment() -> dict[str, str]:
+    """Pass only non-secret host/runtime settings needed to launch Codex."""
+    return {
+        name.upper(): value
+        for name, value in os.environ.items()
+        if name.casefold() in _CODEX_CHILD_ENV_ALLOWLIST
+    }
+
+
+def _validated_codex_version(output: str) -> str:
+    if not isinstance(output, str):
+        raise CodexAppServerError("Codex CLI version output is malformed; refusing host execution")
+    version = output.strip()
+    if len(version) > 128 or not _CODEX_VERSION_PATTERN.fullmatch(version):
+        raise CodexAppServerError("Codex CLI version output is malformed; refusing host execution")
+    return version
+
+
+def _bounded_json_size(value: Any, *, limit: int) -> int:
+    active_containers: set[int] = set()
+
+    def estimate(item: Any, depth: int) -> int:
+        if depth > 64:
+            raise OverflowError("Codex App Server request exceeds the configured size limit")
+        if item is None or isinstance(item, bool):
+            return 5
+        if isinstance(item, str):
+            size = 2
+            for character in item:
+                codepoint = ord(character)
+                if codepoint > 0xFFFF:
+                    size += 12
+                elif codepoint > 0x7F or codepoint < 0x20:
+                    size += 6
+                elif character in '\\"':
+                    size += 2
+                else:
+                    size += 1
+                if size > limit:
+                    raise OverflowError("Codex App Server request exceeds the configured size limit")
+            return size
+        if isinstance(item, int):
+            decimal_digits = int(item.bit_length() * 0.30103) + 1
+            return min(limit + 1, decimal_digits + (1 if item < 0 else 0))
+        if isinstance(item, float):
+            return min(limit + 1, len(repr(item)) + 1)
+        if isinstance(item, (dict, list, tuple)):
+            identity = id(item)
+            if identity in active_containers:
+                raise ValueError("Codex App Server request contains a cycle")
+            active_containers.add(identity)
+            try:
+                if isinstance(item, dict):
+                    size = 2 + max(0, len(item) - 1)
+                    for key, child in item.items():
+                        if not isinstance(key, str):
+                            raise TypeError("Codex App Server request keys must be strings")
+                        size += estimate(key, depth + 1) + 1 + estimate(child, depth + 1)
+                        if size > limit:
+                            raise OverflowError("Codex App Server request exceeds the configured size limit")
+                    return size
+                size = 2 + max(0, len(item) - 1)
+                for child in item:
+                    size += estimate(child, depth + 1)
+                    if size > limit:
+                        raise OverflowError("Codex App Server request exceeds the configured size limit")
+                return size
+            finally:
+                active_containers.remove(identity)
+        raise TypeError("Codex App Server request contains a non-JSON value")
+
+    estimated_size = estimate(value, 0)
+    if estimated_size > limit:
+        raise OverflowError("Codex App Server request exceeds the configured size limit")
+    return estimated_size
+
+
 def _run_text(args: list[str], *, cwd: Path | None = None, timeout: int = 30) -> str:
     completed = subprocess.run(
         args,
@@ -339,10 +455,10 @@ def _run_text(args: list[str], *, cwd: Path | None = None, timeout: int = 30) ->
         shell=False,
         check=False,
         timeout=timeout,
+        env=_codex_child_environment(),
     )
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or "").strip()[-1200:]
-        raise CodexAppServerError(f"command failed ({completed.returncode}): {detail}")
+        raise CodexAppServerError(f"host command failed with exit status {completed.returncode}")
     return (completed.stdout or "").strip()
 
 
@@ -411,8 +527,9 @@ def _run_git_bytes(root: Path, *args: str) -> bytes:
         timeout=30,
     )
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or b"").decode("utf-8", errors="replace").strip()[-1200:]
-        raise CodexAppServerError(f"repository snapshot command failed ({completed.returncode}): {detail}")
+        raise CodexAppServerError(
+            f"repository snapshot command failed with exit status {completed.returncode}"
+        )
     return completed.stdout
 
 
@@ -460,17 +577,20 @@ def _read_verified_regular_file(path: Path) -> bytes:
         before = path.lstat()
         if not stat.S_ISREG(before.st_mode) or stat.S_ISLNK(before.st_mode):
             raise CodexAppServerError("specialist source file is unavailable")
+        if before.st_size > _MAX_SPECIALIST_SOURCE_BYTES:
+            raise CodexAppServerError("specialist source exceeds the configured size limit")
         with path.open("rb") as source:
             opened = os.fstat(source.fileno())
             if _file_object_identity(before) != _file_object_identity(opened):
                 raise CodexAppServerError("specialist source changed while being opened")
-            content = source.read()
+            content = source.read(_MAX_SPECIALIST_SOURCE_BYTES + 1)
             after_read = os.fstat(source.fileno())
         after = path.lstat()
     except OSError as exc:
         raise CodexAppServerError("specialist source file is unavailable") from exc
     if (
-        _file_object_identity(before) != _file_object_identity(after_read)
+        len(content) > _MAX_SPECIALIST_SOURCE_BYTES
+        or _file_object_identity(before) != _file_object_identity(after_read)
         or _file_object_identity(before) != _file_object_identity(after)
         or len(content) != before.st_size
     ):
@@ -689,8 +809,6 @@ def discover_codex() -> CodexLauncher:
         prefix = (
             powershell,
             "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
             "-File",
             str(preferred),
         )
@@ -711,7 +829,9 @@ class _JsonlAppServer:
         self.command = command
         self.cwd = cwd
         self.proc: subprocess.Popen[str] | None = None
-        self.messages: queue.Queue[dict[str, Any]] = queue.Queue()
+        self.messages: queue.Queue[dict[str, Any]] = queue.Queue(
+            maxsize=_MAX_APP_SERVER_QUEUED_MESSAGES
+        )
         self._responses: dict[int, dict[str, Any]] = {}
         self._condition = threading.Condition()
         self._request_id = 0
@@ -721,6 +841,9 @@ class _JsonlAppServer:
         self._stderr_tail = bytearray()
         self._stderr_bytes_drained = 0
         self._reader_threads: list[threading.Thread] = []
+        self._writer_threads: list[threading.Thread] = []
+        self._writer_lock = threading.Lock()
+        self._writer_pending = False
 
     def start(self) -> None:
         self.proc = subprocess.Popen(
@@ -734,6 +857,7 @@ class _JsonlAppServer:
             errors="replace",
             bufsize=1,
             shell=False,
+            env=_codex_child_environment(),
         )
         self._reader_threads = [
             threading.Thread(target=self._drain_stderr, daemon=True),
@@ -747,6 +871,14 @@ class _JsonlAppServer:
             if self._reader_error is None:
                 self._reader_error = category
             self._condition.notify_all()
+
+    def _queue_message(self, message: dict[str, Any]) -> bool:
+        try:
+            self.messages.put_nowait(message)
+        except queue.Full:
+            self._set_reader_error("resource_limit")
+            return False
+        return True
 
     def _drain_stderr(self) -> None:
         assert self.proc and self.proc.stderr
@@ -775,49 +907,71 @@ class _JsonlAppServer:
 
     def _read_stdout(self) -> None:
         assert self.proc and self.proc.stdout
+        stream = getattr(self.proc.stdout, "buffer", self.proc.stdout)
         try:
-            for line in self.proc.stdout:
-                text = line.strip()
+            while True:
+                line = stream.readline(_MAX_APP_SERVER_STDOUT_LINE_BYTES + 1)
+                if not line:
+                    break
+                if isinstance(line, str):
+                    line = line.encode("utf-8", errors="replace")
+                if len(line) > _MAX_APP_SERVER_STDOUT_LINE_BYTES:
+                    self._set_reader_error("resource_limit")
+                    return
+                try:
+                    text = line.decode("utf-8", errors="strict").strip()
+                except UnicodeError:
+                    self._set_reader_error("malformed_response")
+                    return
                 if not text:
                     continue
                 try:
                     message = json.loads(text)
                 except (json.JSONDecodeError, UnicodeError):
                     self._set_reader_error("malformed_response")
-                    continue
+                    return
                 if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                     self._set_reader_error("malformed_response")
-                    continue
+                    return
 
                 if "id" not in message:
                     method = message.get("method")
                     params = message.get("params", {})
                     if isinstance(method, str) and method and isinstance(params, (dict, list)):
-                        self.messages.put(message)
+                        if not self._queue_message(message):
+                            return
+                        continue
                     else:
                         self._set_reader_error("malformed_response")
-                    continue
+                        return
 
                 message_id = message.get("id")
                 if not isinstance(message_id, int) or isinstance(message_id, bool):
                     self._set_reader_error("malformed_response")
-                    continue
+                    return
 
                 if "method" in message:
-                    if isinstance(message.get("method"), str) and message.get("method"):
-                        self.messages.put(message)
+                    params = message.get("params", {})
+                    if (
+                        isinstance(message.get("method"), str)
+                        and message.get("method")
+                        and isinstance(params, (dict, list))
+                    ):
+                        if not self._queue_message(message):
+                            return
+                        continue
                     else:
                         self._set_reader_error("malformed_response")
-                    continue
+                        return
 
                 has_result = "result" in message
                 has_error = "error" in message
                 if has_result == has_error:
                     self._set_reader_error("malformed_response")
-                    continue
+                    return
                 if has_result and not isinstance(message.get("result"), dict):
                     self._set_reader_error("malformed_response")
-                    continue
+                    return
                 if has_error:
                     error = message.get("error")
                     code = error.get("code") if isinstance(error, dict) else None
@@ -828,7 +982,7 @@ class _JsonlAppServer:
                         or not isinstance(error_message, str)
                     ):
                         self._set_reader_error("malformed_response")
-                        continue
+                        return
 
                 with self._condition:
                     if self._reader_error is not None or message_id != self._pending_request_id:
@@ -843,16 +997,64 @@ class _JsonlAppServer:
             with self._condition:
                 self._stdout_eof = True
                 self._condition.notify_all()
-            self.messages.put({"_eof": True})
+            try:
+                self.messages.put_nowait({"_eof": True})
+            except queue.Full:
+                pass
 
-    def _send(self, payload: dict[str, Any]) -> None:
+    def _send(self, payload: dict[str, Any], *, deadline: float) -> None:
         if not self.proc or not self.proc.stdin:
             raise CodexAppServerError("Codex App Server is not running")
-        self.proc.stdin.write(json.dumps(payload, separators=(",", ":")) + "\n")
-        self.proc.stdin.flush()
+        _bounded_json_size(payload, limit=_MAX_APP_SERVER_REQUEST_CHARS)
+        serialized = json.dumps(payload, separators=(",", ":")) + "\n"
+        if len(serialized) > _MAX_APP_SERVER_REQUEST_CHARS:
+            raise OverflowError("Codex App Server request exceeds the configured size limit")
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Codex App Server request serialization exceeded its deadline")
+        result: list[BaseException] = []
+        completed = threading.Event()
 
-    def request(self, method: str, params: dict[str, Any], *, timeout: int) -> dict[str, Any]:
+        def write_request() -> None:
+            try:
+                assert self.proc and self.proc.stdin
+                self.proc.stdin.write(serialized)
+                self.proc.stdin.flush()
+            except BaseException as exc:
+                result.append(exc)
+            finally:
+                with self._writer_lock:
+                    self._writer_pending = False
+                completed.set()
+
+        writer = threading.Thread(target=write_request, daemon=True)
+        with self._writer_lock:
+            self._writer_threads = [
+                thread for thread in self._writer_threads if thread.is_alive()
+            ]
+            if self._writer_pending:
+                raise CodexAppServerError("a previous App Server request write is still pending")
+            self._writer_pending = True
+            self._writer_threads.append(writer)
+        try:
+            writer.start()
+        except BaseException:
+            with self._writer_lock:
+                self._writer_pending = False
+                if writer in self._writer_threads:
+                    self._writer_threads.remove(writer)
+            raise
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not completed.wait(remaining):
+            raise TimeoutError("Codex App Server request write exceeded its deadline")
+        with self._writer_lock:
+            if writer in self._writer_threads:
+                self._writer_threads.remove(writer)
+        if result:
+            raise result[0]
+
+    def request(self, method: str, params: dict[str, Any], *, timeout: float) -> dict[str, Any]:
         started_at = time.monotonic()
+        deadline = started_at + max(0, timeout)
         self._request_id += 1
         request_id = self._request_id
         with self._condition:
@@ -868,7 +1070,28 @@ class _JsonlAppServer:
             self._pending_request_id = request_id
         try:
             try:
-                self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+                self._send(
+                    {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params},
+                    deadline=deadline,
+                )
+            except TimeoutError:
+                raise CodexAppServerRpcTimeout(
+                    _rpc_diagnostic(
+                        method,
+                        "rpc_timeout",
+                        started_at=started_at,
+                        exit_status=self.proc.poll() if self.proc else None,
+                    )
+                ) from None
+            except OverflowError:
+                raise CodexAppServerRpcError(
+                    _rpc_diagnostic(
+                        method,
+                        "resource_limit",
+                        started_at=started_at,
+                        exit_status=self.proc.poll() if self.proc else None,
+                    )
+                ) from None
             except (BrokenPipeError, CodexAppServerError, OSError, ValueError):
                 exit_status = self.proc.poll() if self.proc else None
                 category = "child_exit" if exit_status is not None else "transport_error"
@@ -881,13 +1104,22 @@ class _JsonlAppServer:
                     )
                 ) from None
 
-            deadline = started_at + max(0, timeout)
             process_exit_seen_at: float | None = None
             while True:
                 with self._condition:
-                    message = self._responses.pop(request_id, None)
                     reader_error = self._reader_error
+                    message = self._responses.pop(request_id, None)
                     stdout_eof = self._stdout_eof
+                if reader_error is not None:
+                    diagnostic = _rpc_diagnostic(
+                        method,
+                        reader_error
+                        if reader_error in {"malformed_response", "resource_limit"}
+                        else "transport_error",
+                        started_at=started_at,
+                        exit_status=self.proc.poll() if self.proc else None,
+                    )
+                    raise CodexAppServerRpcError(diagnostic)
                 if message is not None:
                     if "error" in message:
                         rpc_error = message["error"]
@@ -901,15 +1133,6 @@ class _JsonlAppServer:
                             )
                         )
                     return message["result"]
-
-                if reader_error is not None:
-                    diagnostic = _rpc_diagnostic(
-                        method,
-                        "malformed_response" if reader_error == "malformed_response" else "transport_error",
-                        started_at=started_at,
-                        exit_status=self.proc.poll() if self.proc else None,
-                    )
-                    raise CodexAppServerRpcError(diagnostic)
 
                 exit_status = self.proc.poll() if self.proc else None
                 if stdout_eof:
@@ -966,16 +1189,38 @@ class _JsonlAppServer:
                 self._responses.pop(request_id, None)
 
     def notify(self, method: str, params: dict[str, Any]) -> None:
-        self._send({"jsonrpc": "2.0", "method": method, "params": params})
+        self._send(
+            {"jsonrpc": "2.0", "method": method, "params": params},
+            deadline=time.monotonic() + _APP_SERVER_SEND_TIMEOUT_SECONDS,
+        )
 
     def respond(self, request_id: int, result: dict[str, Any]) -> None:
-        self._send({"jsonrpc": "2.0", "id": request_id, "result": result})
+        self._send(
+            {"jsonrpc": "2.0", "id": request_id, "result": result},
+            deadline=time.monotonic() + _APP_SERVER_SEND_TIMEOUT_SECONDS,
+        )
 
     def next_message(self, *, timeout: float) -> dict[str, Any] | None:
+        with self._condition:
+            reader_error = self._reader_error
+        if reader_error is not None:
+            return {"_protocol_error": reader_error}
         try:
-            return self.messages.get(timeout=timeout)
+            message = self.messages.get(timeout=timeout)
         except queue.Empty:
+            with self._condition:
+                reader_error = self._reader_error
+                stdout_eof = self._stdout_eof
+            if reader_error is not None:
+                return {"_protocol_error": reader_error}
+            if stdout_eof:
+                return {"_eof": True}
             return None
+        with self._condition:
+            reader_error = self._reader_error
+        if reader_error is not None:
+            return {"_protocol_error": reader_error}
+        return message
 
     def stop(self) -> None:
         if not self.proc:
@@ -995,6 +1240,10 @@ class _JsonlAppServer:
                     pass
         for reader in self._reader_threads:
             reader.join(timeout=0.25)
+        with self._writer_lock:
+            writers = tuple(self._writer_threads)
+        for writer in writers:
+            writer.join(timeout=0.25)
 
 
 ClientFactory = Callable[[list[str], Path], Any]
@@ -1226,12 +1475,14 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             launcher = self._launcher_factory()
             process_may_have_started = True
             effects.mark_execution_may_have_started()
-            version = self._command_runner(
-                [*launcher.command_prefix, "--version"],
-                cwd=self._root,
-                timeout=20,
+            version = _validated_codex_version(
+                self._command_runner(
+                    [*launcher.command_prefix, "--version"],
+                    cwd=self._root,
+                    timeout=20,
+                )
             )
-            self._last_host_version = version[:300]
+            self._last_host_version = version
             _verify_no_effective_mcp_servers(
                 launcher.command_prefix,
                 cwd=self._root,
@@ -1414,7 +1665,7 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 f"codex-item-types:{','.join(sorted(item_types))}",
                 f"specialist-source-sha256:{request.skill_source_digest}",
             ),
-            host_identity=version[:300],
+            host_identity=version,
             side_effect_class=SpecialistSideEffectClass.READ_ONLY,
         )
 

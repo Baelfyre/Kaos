@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+import io
 import json
 import os
 from pathlib import Path
@@ -120,7 +121,7 @@ def _runner(*args, **kwargs):
     command = args[0] if args else kwargs.get("args", [])
     if isinstance(command, (list, tuple)) and list(command[-3:]) == ["mcp", "list", "--json"]:
         return "[]"
-    return "codex-cli 0.test"
+    return "codex-cli 0.172.0"
 
 
 def _snapshot(*, head="head", tree="tree", status=(), ignored=()):
@@ -243,6 +244,263 @@ def test_app_server_rpc_timeout_is_distinct_and_elapsed_diagnostic_is_bounded(tm
     assert "category=rpc_timeout" in str(raised.value)
     elapsed_ms = int(str(raised.value).split("elapsed_ms=", 1)[1].split()[0])
     assert elapsed_ms <= bridge._MAX_RPC_DIAGNOSTIC_ELAPSED_MS
+
+
+def test_app_server_rpc_deadline_includes_a_blocked_request_write(tmp_path):
+    script = "import time\ntime.sleep(5)\n"
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    started_at = time.monotonic()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcTimeout) as raised:
+            client.request(
+                "turn/start",
+                {"large": "x" * (4 * 1024 * 1024)},
+                timeout=0.2,
+            )
+    finally:
+        client.stop()
+
+    assert time.monotonic() - started_at < 2
+    assert "method=turn/start" in str(raised.value)
+    assert "category=rpc_timeout" in str(raised.value)
+
+
+def test_app_server_request_payload_size_is_bounded(tmp_path, monkeypatch):
+    script = "import time\ntime.sleep(5)\n"
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    monkeypatch.setattr(bridge, "_MAX_APP_SERVER_REQUEST_CHARS", 64)
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {"text": "x" * 100}, timeout=2)
+    finally:
+        client.stop()
+
+    assert "category=resource_limit" in str(raised.value)
+    assert not client._writer_threads
+
+
+def test_app_server_does_not_start_a_late_write_after_serialization_deadline(tmp_path, monkeypatch):
+    script = "import sys\nsys.stdin.readline()\n"
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    original_dumps = json.dumps
+
+    def slow_dumps(*args, **kwargs):
+        serialized = original_dumps(*args, **kwargs)
+        time.sleep(0.1)
+        return serialized
+
+    monkeypatch.setattr(bridge.json, "dumps", slow_dumps)
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcTimeout) as raised:
+            client.request("initialize", {}, timeout=0.02)
+    finally:
+        client.stop()
+
+    assert "category=rpc_timeout" in str(raised.value)
+    assert not client._writer_threads
+
+
+def test_app_server_bounds_stdout_line_size(tmp_path):
+    script = (
+        "import sys\n"
+        "sys.stdin.readline()\n"
+        f"sys.stdout.write('x' * {bridge._MAX_APP_SERVER_STDOUT_LINE_BYTES + 1} + '\\n')\n"
+        "sys.stdout.flush()\n"
+        "sys.stdin.readline()\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {}, timeout=3)
+    finally:
+        client.stop()
+
+    assert "category=resource_limit" in str(raised.value)
+    assert client._reader_error == "resource_limit"
+    assert client.messages.qsize() <= bridge._MAX_APP_SERVER_QUEUED_MESSAGES
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"jsonrpc": "2.0", "method": "server/event", "params": {"value": "notice"}},
+        {
+            "jsonrpc": "2.0",
+            "id": 91,
+            "method": "item/commandExecution/requestApproval",
+            "params": {},
+        },
+    ],
+)
+def test_app_server_preserves_notifications_and_server_requests(tmp_path, event):
+    event_json = json.dumps(event)
+    script = (
+        "import json,sys\n"
+        "request=json.loads(sys.stdin.readline())\n"
+        f"print({event_json!r})\n"
+        "print(json.dumps({'jsonrpc':'2.0','id':request['id'],'result':{}}),flush=True)\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        assert client.request("initialize", {}, timeout=3) == {}
+        assert client.next_message(timeout=1) == event
+    finally:
+        client.stop()
+
+
+def test_app_server_bounds_queued_server_messages(tmp_path):
+    message_count = bridge._MAX_APP_SERVER_QUEUED_MESSAGES + 8
+    script = (
+        "import json,sys\n"
+        "request=json.loads(sys.stdin.readline())\n"
+        f"for index in range({message_count}):\n"
+        " print(json.dumps({'jsonrpc':'2.0','method':'server/event','params':{'index':index}}))\n"
+        "print(json.dumps({'jsonrpc':'2.0','id':request['id'],'result':{}}),flush=True)\n"
+    )
+    client = bridge._JsonlAppServer([sys.executable, "-I", "-u", "-c", script], tmp_path)
+    client.start()
+    try:
+        with pytest.raises(bridge.CodexAppServerRpcError) as raised:
+            client.request("initialize", {}, timeout=3)
+    finally:
+        client.stop()
+
+    assert "category=resource_limit" in str(raised.value)
+    assert client._reader_error == "resource_limit"
+    assert client.messages.qsize() == bridge._MAX_APP_SERVER_QUEUED_MESSAGES
+
+
+def test_app_server_child_receives_only_allowlisted_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "safe-path")
+    monkeypatch.setenv("CODEX_HOME", "safe-codex-home")
+    monkeypatch.setenv("OPENAI_API_KEY", "PRIVATE_API_KEY_SENTINEL")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "PRIVATE_CLOUD_SECRET_SENTINEL")
+    monkeypatch.setenv("UNEXPECTED_SECRET", "PRIVATE_EXTRA_SENTINEL")
+    captured: dict[str, object] = {}
+
+    class FakeProcess:
+        stdin = io.StringIO()
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        @staticmethod
+        def poll():
+            return 0
+
+    def fake_popen(*_args, **kwargs):
+        captured.update(kwargs)
+        return FakeProcess()
+
+    monkeypatch.setattr(bridge.subprocess, "Popen", fake_popen)
+    client = bridge._JsonlAppServer(["codex", "app-server"], tmp_path)
+    client.start()
+    client.stop()
+
+    child_environment = captured["env"]
+    assert child_environment["PATH"] == "safe-path"
+    assert child_environment["CODEX_HOME"] == "safe-codex-home"
+    assert "OPENAI_API_KEY" not in child_environment
+    assert "AWS_SECRET_ACCESS_KEY" not in child_environment
+    assert "UNEXPECTED_SECRET" not in child_environment
+
+
+def test_codex_cli_runner_receives_only_allowlisted_environment(monkeypatch):
+    monkeypatch.setenv("PATH", "safe-path")
+    monkeypatch.setenv("OPENAI_API_KEY", "PRIVATE_API_KEY_SENTINEL")
+    captured: dict[str, object] = {}
+
+    def fake_run(*_args, **kwargs):
+        captured.update(kwargs)
+        return subprocess.CompletedProcess(
+            args=["codex", "--version"],
+            returncode=0,
+            stdout="codex test",
+            stderr="",
+        )
+
+    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
+
+    assert bridge._run_text(["codex", "--version"]) == "codex test"
+
+    child_environment = captured["env"]
+    assert child_environment["PATH"] == "safe-path"
+    assert "OPENAI_API_KEY" not in child_environment
+
+
+def test_powershell_cli_launcher_does_not_bypass_execution_policy(tmp_path, monkeypatch):
+    if os.name != "nt":
+        pytest.skip("Windows launcher resolution is platform-specific")
+    script = tmp_path / "codex.ps1"
+    script.write_text("# synthetic launcher", encoding="utf-8")
+    powershell = tmp_path / "powershell.exe"
+    monkeypatch.setattr(bridge, "_run_text", lambda *_args, **_kwargs: str(script))
+
+    def which(name: str):
+        if name == "powershell.exe":
+            return str(powershell)
+        if name == "codex.ps1":
+            return str(script)
+        return None
+
+    monkeypatch.setattr(bridge.shutil, "which", which)
+
+    launcher = bridge.discover_codex()
+
+    assert launcher.resolution == "POWERSHELL_WRAPPER"
+    assert "-ExecutionPolicy" not in launcher.command_prefix
+    assert launcher.command_prefix[-2:] == ("-File", str(script))
+
+
+def test_oversized_specialist_source_is_rejected(tmp_path):
+    source = tmp_path / "SKILL.md"
+    source.write_bytes(b"x" * (bridge._MAX_SPECIALIST_SOURCE_BYTES + 1))
+
+    with pytest.raises(bridge.CodexAppServerError, match="size limit"):
+        bridge._read_verified_regular_file(source)
+
+
+def test_command_runner_failure_output_is_redacted_from_failure_receipt(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+
+    def failed_command(*_args, **_kwargs):
+        return subprocess.CompletedProcess(
+            args=["codex", "--version"],
+            returncode=23,
+            stdout="PRIVATE_STDOUT_SENTINEL",
+            stderr="Authorization: Bearer PRIVATE_STDERR_SENTINEL",
+        )
+
+    monkeypatch.setattr(bridge.subprocess, "run", failed_command)
+    engine = _engine(
+        root,
+        command_runner=lambda args, **kwargs: bridge._run_text(args, **kwargs),
+    )
+
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "PRIVATE_STDOUT_SENTINEL" not in receipt.output
+    assert "PRIVATE_STDERR_SENTINEL" not in receipt.output
+    assert "exit status 23" in receipt.output
+
+
+def test_successful_but_malformed_version_output_is_not_copied_into_receipt(tmp_path):
+    root = _root(tmp_path)
+    secret_output = "codex-cli 0.172.0\nAuthorization: Bearer PRIVATE_VERSION_SENTINEL"
+    engine = _engine(root, command_runner=lambda *_args, **_kwargs: secret_output)
+
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "malformed" in receipt.output
+    assert "PRIVATE_VERSION_SENTINEL" not in receipt.output
+    assert "Authorization" not in receipt.output
+    assert engine.last_host_version is None
 
 
 def test_rpc_timeout_produces_a_non_success_timeout_receipt(tmp_path):
@@ -432,7 +690,7 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert receipt.engine_id == bridge.ENGINE_ID
     assert receipt.engine_version == bridge.ENGINE_VERSION
     assert receipt.changed_paths == ()
-    assert receipt.host_identity == "codex-cli 0.test"
+    assert receipt.host_identity == "codex-cli 0.172.0"
     assert "codex-model:gpt-5.6-sol" in receipt.evidence_refs
     assert "codex-effects:before-after-repository-snapshot-unchanged" in receipt.evidence_refs
     assert f"specialist-source-sha256:{request.skill_source_digest}" in receipt.evidence_refs
@@ -440,7 +698,7 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
 
     assert engine.last_request is request
     assert engine.last_receipt is receipt
-    assert engine.last_host_version == "codex-cli 0.test"
+    assert engine.last_host_version == "codex-cli 0.172.0"
     assert not any("mcp_servers" in item for item in engine.last_host_command)
     assert "agents.enabled=false" in engine.last_host_command
     assert 'web_search="disabled"' in engine.last_host_command
@@ -495,7 +753,7 @@ def test_effective_mcp_inventory_must_be_valid_and_empty_before_app_server_start
         command_calls.append(command)
         if command[-3:] == ["mcp", "list", "--json"]:
             return inventory_output
-        return "codex-cli 0.test"
+        return "codex-cli 0.172.0"
 
     engine = _engine(root, command_runner=runner)
     receipt = engine.execute(_request(root))
@@ -518,7 +776,7 @@ def test_unavailable_effective_mcp_inventory_fails_closed_and_redacts_runner_err
     def runner(args, *, cwd=None, timeout=30):
         if list(args)[-3:] == ["mcp", "list", "--json"]:
             raise RuntimeError("private-token inherited-server-settings")
-        return "codex-cli 0.test"
+        return "codex-cli 0.172.0"
 
     engine = _engine(root, command_runner=runner)
     receipt = engine.execute(_request(root))
