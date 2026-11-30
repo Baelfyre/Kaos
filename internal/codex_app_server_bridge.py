@@ -459,6 +459,7 @@ def _run_bounded_stdout_process(
         process = subprocess.Popen(
             args,
             cwd=str(cwd) if cwd else None,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             bufsize=0,

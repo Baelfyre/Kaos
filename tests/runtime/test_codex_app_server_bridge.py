@@ -510,6 +510,7 @@ def test_repository_snapshot_git_process_receives_filtered_environment(monkeypat
     assert bridge._run_git_bytes(tmp_path, "status", "--porcelain") == b""
 
     child_environment = captured["env"]
+    assert captured["stdin"] == bridge.subprocess.DEVNULL
     assert child_environment["PATH"] == "safe-path"
     assert child_environment["GIT_OPTIONAL_LOCKS"] == "0"
     assert "OPENAI_API_KEY" not in child_environment
