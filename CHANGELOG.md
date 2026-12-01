@@ -4,7 +4,7 @@
 - Include post-v1.12.0 publication-documentation alignment (PR #1014) and Cloak responsive CSS sizing and anti-slop guidance (PR #1015).
 - Include the merged PR #1016 host bridge transport hardening, strict model/effort attestation, bounded repository snapshots, and fail-closed confidentiality guard. Exact merge commit: `996cfe3300fd29713accfaaa63a247b3f630875d`.
 - Preserve the default route-only Kaos MCP entry point. Host-native Scribe remains **disabled** because the installed host has not demonstrated enforceable repository-only file reads. No live Scribe analysis or host-bound execution receipt is claimed.
-- Align the current project stage, source host-update contract, and host-update parity tests with version `1.12.1`, retaining immutable historical release evidence.
+- Align the current project stage, host-update contract, all 11 IDE/plugin packaging version surfaces, and regression tests with source version `1.12.1`, retaining immutable historical release evidence. No installed-host refresh occurs.
 - Any v1.12.1 GitHub tag/publication or global installation requires separate release governance, attributable approvals, exact-head tests, and publication authorization. The latest published release remains `v1.12.0`.
 
 ## Unreleased: Opt-in read-only Scribe host-native recovery candidate
