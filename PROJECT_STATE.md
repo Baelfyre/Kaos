@@ -1,13 +1,13 @@
 # Project State
 
-- **Project Name:** Orchestra
-- **Active Repo:** `Baelfyre/Orchestra`
+- **Project Name:** Kontrolled Kaos (formerly Orchestra)
+- **Active Repo:** `Baelfyre/Kaos`
 - **Canonical Branch:** `main`
 - **Base Branch:** `main`
 - **Stable Continuation Branch:** `main`
-- **Current Public Release:** `v1.11.0`
-- **Release Status:** `v1.11.0 PUBLISHED_VERIFIED`
-- **Target Release:** `v1.12.0 SCOPE_APPROVED_CANDIDATE_PENDING_VALIDATION`
+- **Current Public Release:** `v1.12.0`
+- **Release Status:** `v1.12.0 PUBLISHED_VERIFIED`
+- **Target Release:** `v1.12.1 SOURCE_CANDIDATE_UNPUBLISHED`
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
 - **Release-Candidate Metadata:** `1.11.0` (`PUBLISHED_VERIFIED`)
@@ -32,7 +32,7 @@
 - **v1.8.0 Tag Ref:** lightweight `commit` ref targeting the exact release commit
 - **v1.8.0 GitHub Release:** id `RE_kwDOS_4UtM4WyusI`, immutable, non-draft, non-prerelease, independently verified latest
 - **v1.8.0 Post-Publication Verification:** PASS
-- **Control Plane State:** `V1_11_0_PUBLISHED`
+- **Control Plane State:** `V1_12_0_PUBLISHED_V1_12_1_SOURCE_CANDIDATE`
 - **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
 - **Policy Activation State:** `NOT_PERFORMED`
 
