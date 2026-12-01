@@ -42,3 +42,9 @@ For pressure or fault scenarios also capture workload/fault configuration, tool 
 ## 7. Retest
 
 After a fix, rerun the minimal reproducer, verify the intended guardrail, check adjacent regressions, capture new evidence, and update the score and confidence.
+
+## UTM T5/T6 Pressure and Resilience Handoff
+
+In the optional UTM contract, T5 capacity and T6 stress/recovery checks remain disabled until Conductor verifies a separate owner-approved isolated target, revision, maximum requests/concurrency/resources, duration, stop conditions, monitoring, recovery steps and scope. A UTM profile, plan, simulated outcome or PASS in another stage cannot authorize an execution. Missing authorization is PENDING/BLOCKED, never an assumed PASS or silent waiver.
+
+Dagger designs bounded non-production workload and fault scenarios and hands observed evidence to Overseer for readiness, with Cipher reviewing any security implication. Never infer permission to contact external or production targets or invoke restricted host-native Scribe.

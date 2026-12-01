@@ -599,18 +599,26 @@
         "machine/schemas/unified-testing-packet.v1.schema.json",
         "machine/benchmarking/utm-efficacy-study.v1.json",
         "machine/benchmarking/utm-efficacy-result.v1.json",
-        "machine/benchmarking/utm-efficacy-qualification-plan.v1.json"
+        "machine/benchmarking/utm-efficacy-qualification-plan.v1.json",
+        "machine/benchmarking/utm-enhancement-qualification-plan.v1.json",
+        "machine/schemas/utm-execution-report.v1.schema.json",
+        "scripts/utm_enhancement.py",
+        "scripts/utm_github_ci.py"
       ],
       "human_sources": [
         "docs/project/UNIFIED_TESTING_MECHANISM.md",
         "docs/validation/UNIFIED_TESTING_MECHANISM_EFFICACY_2026_08_30.md",
         "docs/validation/UNIFIED_TESTING_MECHANISM_EFFICACY_INDEPENDENT_AUDIT_2026_08_30.md",
-        "docs/validation/UNIFIED_TESTING_MECHANISM_PROMOTION_DECISION_2026_08_30.md"
+        "docs/validation/UNIFIED_TESTING_MECHANISM_PROMOTION_DECISION_2026_08_30.md",
+        "docs/testing/UTM_ENHANCEMENT_BASELINE_20261201.md",
+        "skills/overseer/UTM_ENHANCEMENT_VALIDATION_GUIDE.md"
       ],
       "runtime_surface": "orchestra_runtime/unified_testing.py",
       "validation_surface": "tests/runtime/test_unified_testing.py",
       "efficacy_validation_surface": "tests/runtime/test_unified_testing_efficacy.py",
       "efficacy_evaluator": "scripts/evaluate_unified_testing_efficacy.py",
+      "enhancement_validation_surface": "tests/runtime/test_utm_github_ci.py",
+      "enhancement_ci_verification": "READ_ONLY_OPT_IN_PUBLIC_GITHUB_ACTIONS",
       "admission": "EXPERIMENT_ONLY",
       "promotion": "ADOPT_OPTIONAL",
       "efficacy_result": "CONTROLLED_EVALUATION_PASS",

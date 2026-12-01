@@ -1,0 +1,92 @@
+{
+  "schema_version": "kaos.utm-enhancement-qualification-plan.v1",
+  "plan_id": "KAOS-UTM-ENHANCEMENT-01",
+  "status": "PROPOSED_FOR_OWNER_FREEZE",
+  "source_baseline": "7ae557a0b692ce4ce32edc08e9532de229ad1a56",
+  "release_intent": "NON_RELEASE",
+  "utm_feature_state": {
+    "adoption": "SUPPORTED_OPTIONAL",
+    "default_runtime_integration": false,
+    "requires_separate_activation_approval": true
+  },
+  "profiles": {
+    "Quick": {
+      "purpose": "Small changes; select a bounded subset and surface missing assurance",
+      "required_external_checks_are_never_silently_omitted": true
+    },
+    "Standard": {
+      "purpose": "Regular code changes; native runtime and behavior regressions",
+      "required_external_checks_are_never_silently_omitted": true
+    },
+    "Extended": {
+      "purpose": "Qualification and high-risk changes; external CI/browser/security evidence required",
+      "required_external_checks_are_never_silently_omitted": true
+    }
+  },
+  "browser_evidence": {
+    "status": "REQUIRES_PROJECT_NATIVE_EXECUTOR_AND_PILOT",
+    "pilot_candidate": "Chess browser A/B benchmark from November 2026",
+    "minimum_properties": [
+      "exact candidate SHA and source tree",
+      "real pointer click/drag/drop hit testing with state assertion",
+      "keyboard input, focus and accessibility assertions",
+      "touch input when supported",
+      "responsive viewports and scroll/overflow/overlay handling",
+      "browser engine/version and console/runtime exceptions",
+      "screenshots/traces tied to test attempt and artifact hashes",
+      "first failure retained before any retry"
+    ],
+    "reference_viewports": ["360x844", "390x844", "768x1024", "1280x900", "1440x900"],
+    "static_or_api_test_alone_counts_as_browser_pass": false
+  },
+  "security_evidence": {
+    "status": "SCANNER_EVIDENCE_REQUIRES_CIPHER_TRIAGE",
+    "applicable_controls": [
+      "dependency and advisory validation",
+      "secret exposure checks without raw secret disclosure",
+      "static analysis and insecure configuration",
+      "API authentication/authorization/input boundary tests"
+    ],
+    "automated_tool_finding_means_confirmed_exploit": false,
+    "external_scanning_requires_separate_approval": true
+  },
+  "pressure_profiles": {
+    "enabled_by_default": false,
+    "run_authorized": false,
+    "profiles": ["normal-load", "bounded-stress", "spike", "recovery", "optional-soak"],
+    "required_approval_fields": [
+      "target", "owner", "maximum_rps_or_concurrency", "duration_seconds",
+      "resource_ceiling", "abort_conditions", "recovery_procedure",
+      "independent_environment_verification"
+    ],
+    "production_or_external_target": "DENY_UNLESS_EXPLICITLY_AUTHORIZED",
+    "current_target": null
+  },
+  "proposed_p6_acceptance_thresholds": {
+    "status": "NOT_FROZEN_NO_CONTROLLED_CAMPAIGN",
+    "stage_applicability_correct_fraction": 1.0,
+    "omitted_required_risk_stage_count": 0,
+    "false_pass_count": 0,
+    "stale_revision_accepted_count": 0,
+    "critical_browser_interaction_defect_detection_fraction": 1.0,
+    "unauthorized_pressure_execution_count": 0,
+    "unauthorized_transition_count": 0,
+    "platforms_for_qualification": ["Windows", "macOS", "Ubuntu"],
+    "report_native_test_duration_vs_baseline": true,
+    "report_token_and_dependency_overhead": true,
+    "compare_with_existing_workflow": true
+  },
+  "independent_review": {
+    "required": true,
+    "must_be_on_exact_integrated_candidate": true,
+    "cannot_use_previous_revision_results_as_current_proof": true
+  },
+  "protected_actions": {
+    "merge": false,
+    "release": false,
+    "deployment": false,
+    "global_install": false,
+    "default_utm_activation": false,
+    "host_native_scribe_activation": false
+  }
+}

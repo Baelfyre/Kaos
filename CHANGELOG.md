@@ -1,3 +1,15 @@
+## v1.12.1 candidate: UTM change-impact and evidence pilot (opt-in; unpublished)
+
+- Document opt-in public GitHub CI metadata and retention boundaries, and carry forward previously selected Kontrolled Kaos branding rather than reopening generic ownership attestations.
+
+- Add optional source-only UTM change-impact planning, Quick/Standard/Extended depth, bounded project-native checks, revision-bound execution reports, and fail-closed untrusted browser/security observation ingestion.
+- Preserve the existing T0-T9 aggregator and specialist ownership. Local command evidence does not satisfy independent T9, and imported PASS observations are provisional.
+- Introduce machine-readable execution-report and qualification-plan records with focused tests. Leave real browser pilot, external security review, bounded pressure-test approval, independent evaluation, default activation, merge, release and global installation separately gated.
+- The proposed follow-on refinement adds Overseer's optional T0-T9 evaluation guide, preserves Codex adapter-specific metadata while mirroring relevant Cloak/Cipher/Dagger/Overseer guidance, and verifies public GitHub CI with explicit read-only exact-head job checks.
+- Following independent Cipher review, replace the subprocess environment denylist with an explicit allowlist and withhold arbitrary subprocess stdout/stderr from persisted UTM evidence. The final hardening redirects all child output to the OS null device before capture, limits and sanitizes untrusted imported-observation metadata, selects the latest GitHub workflow run over older retry attempts, and binds T0 PASS to a real plan digest. Keep check identity, exit status and attempt tracking; use separately approved diagnostics for failure details. Same-user filesystem isolation and external CI provenance remain explicit non-goals.
+- No Scribe host execution, default runtime activation, pressure target or destructive test is introduced.
+- This development is not included in the already merged v1.12.1 source candidate and must not silently change its release clearance. Its inclusion in any final v1.12.1 release requires newly reviewed integrated source and release-specific clearance.
+
 ## Unreleased: Kontrolled Kaos v1.12.1 maintenance source candidate (December 1, 2026)
 
 - Stage the source package version `1.12.1` after the published `v1.12.0` release. This source bump is **not** a GitHub tag, release, deployment, or installed-host update.

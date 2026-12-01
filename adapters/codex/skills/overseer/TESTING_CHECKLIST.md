@@ -75,6 +75,20 @@
 ## Evidence Capture
 - [ ] Logs, reports, screenshots, or traces support the conclusion and exclude secrets.
 
+## Unified T0-T9 Evidence Review
+
+For optional change-impact, cross-stage readiness and specialist handoffs, consult [UTM Enhancement Validation Guide](UTM_ENHANCEMENT_VALIDATION_GUIDE.md) through this existing Overseer checklist. The frozen Overseer skill entry point is unchanged.
+
+- [ ] The risk-based plan binds the actual branch, base SHA, HEAD, changed paths, and any mirrored specialist guidance.
+- [ ] T0 through T9 each have an explicit applicability and reason; T0 and T9 are required.
+- [ ] Quick/Standard/Extended profiles alter depth without waiving required T4/T7/T8/T9 or optional authorized pressure gates.
+- [ ] Local check receipts contain commands, first attempt, exit status, environment and SHA; missing or stale tests remain PENDING.
+- [ ] T4 reports real pointer/keyboard/focus behavior and screenshots/trace hashes for the actual UI subject, not API-only PASS.
+- [ ] T7 includes Cipher's independently triaged findings; a green CodeQL job is not complete security clearance.
+- [ ] T5/T6 never execute without separate approved isolated target, ceilings, monitoring, abort and recovery conditions.
+- [ ] T8 GitHub evidence binds exact head SHA and all required native platform jobs without ignoring skipped/failed cells.
+- [ ] T9 is an independent Overseer review, not a synthetic local runner result or publication approval.
+
 ## CI Checks
 - [ ] Trigger, scope, environment, failure visibility, retry behavior, and required status are understood.
 - [ ] Job dependencies, matrix dimensions, shard identity, cache keys, artifact retention, cancellation, and skipped-cell visibility are explicit.
