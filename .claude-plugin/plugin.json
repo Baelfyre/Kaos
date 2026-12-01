@@ -2,7 +2,7 @@
   "name": "kaos",
   "displayName": "Kontrolled Kaos",
   "description": "An AI-Assisted Development Framework that routes software work through Conductor and established specialist skills while preserving human authority.",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "author": {
     "name": "Baelfyre",
     "url": "https://github.com/Baelfyre"
