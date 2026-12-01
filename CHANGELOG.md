@@ -1,3 +1,9 @@
+## Unreleased: Opt-in read-only Scribe host-native recovery candidate
+
+- Add a separately opted-in Codex App Server-backed MCP entry point restricted to `scribe/review-docs`; preserve the existing default route-only MCP entry point and the separate Conductor/authority boundaries.
+- Add fail-closed model/effort and sandbox verification, empty inherited-MCP inventory checking, bounded host transport diagnostics, filtered child environments, and repository side-effect evidence. These are offline-qualified implementation controls, not proof of successful live model execution.
+- Register the candidate in the machine README index and architecture documentation, and extend malformed/duplicate allowlist regression coverage. The actual live Scribe analysis and bound execution receipt remain unverified; do not merge, globally activate, or call this route production-ready without the applicable qualification and owner approvals.
+
 ## Unreleased: Cloak responsive CSS sizing and consistency guidance
 
 - Clarify when to choose CSS pixels, percentages, viewport units, `em`, `rem`, and Grid `fr` without imposing a universal unit rule. Add root-cause-first responsive containment review, design-token consistency, anti-clipping/overflow guidance, and scoped WCAG reflow/text-resize checks. Cloak remains advisory, Ponytail owns implementation, and Overseer owns readiness validation.
