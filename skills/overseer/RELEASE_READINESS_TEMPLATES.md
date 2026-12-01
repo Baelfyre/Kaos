@@ -91,6 +91,25 @@ Replace placeholders only with verified evidence.
 ## Release Recommendation
 ```
 
+## UTM T0-T9 Readiness Evidence
+
+```markdown
+# UTM Readiness Evidence
+- Candidate repository/base SHA/HEAD and worktree:
+- Profile and risk selection rationale:
+| Stage | Required or N/A | Actual evidence | Result | Owner | Missing or risk |
+| --- | --- | --- | --- | --- | --- |
+| T0-T9 | | | | | |
+- Native CI head and required job verification:
+- Browser runtime evidence if applicable:
+- Cipher independent security triage:
+- Dagger approval envelope if applicable (no execution inferred):
+- First failure / retry / environment identity:
+- T9 independent Overseer conclusion:
+- External governance clearance (Steward / Governor / Arbiter):
+- Protected actions authorized separately: NO unless evidenced
+```
+
 ## Final Quality Gate Summary
 
 ```markdown

@@ -39,6 +39,8 @@ Only fixed project-native commands are used. Tests will not execute on a dirty t
 
 T9 remains PENDING pending independent review. Missing browser, security, CI and pressure evidence remains PENDING, not NOT_APPLICABLE or PASS. Test evidence grants no protected authority.
 
+The later opt-in `--verify-ci` path checks public GitHub Actions at exact PR head and confirms all required jobs, including native Windows/macOS/Ubuntu, governance, compatibility and runtime tests. It never treats imported PASS claims as verified or gives T9 or release clearance. The new Overseer T0-T9 guide and mirrored Codex skill materials define stage ownership, browser proof, Cipher security triage and disabled pressure tests.
+
 ## QA and residual risk
 
 Unit tests cover risk selection, exclusions, failure and timeout classification, fake/stale receipts, clean-tree gating and non-authorization. These synthetic cases do not prove the detection of a real browser interaction defect.

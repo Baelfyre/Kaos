@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "generated_utc", "python_version", "platform", "plan",
-    "checks", "external_checks", "observations", "run_invoked", "execution_identity_verified",
+    "checks", "external_checks", "observations", "ci_verification", "run_invoked", "execution_identity_verified",
     "live_browser_tested", "pressure_tests_executed", "utm_packet", "verdict"
   ],
   "properties": {
@@ -15,6 +15,9 @@
     "generated_utc": {"type": "string", "format": "date-time"},
     "python_version": {"type": "string"},
     "platform": {"type": "string"},
+    "ci_verification": {"type": "object", "required": ["status", "source"],
+      "properties": {"status": {"enum": ["NOT_RUN", "PASS", "PENDING", "BLOCKED"]},
+        "source": {"const": "PUBLIC_GITHUB_API"}}},
     "run_invoked": {"type": "boolean"},
     "execution_identity_verified": {"type": "boolean"},
     "live_browser_tested": {"const": false},

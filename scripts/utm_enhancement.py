@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from orchestra_runtime.unified_testing import (  # noqa: E402
     SCHEMA_VERSION, STAGE_IDS, STAGE_NAMES, STAGE_OWNERS, aggregate_packet,
 )
+from scripts.utm_github_ci import verify_public_pr_ci  # noqa: E402
 
 PROFILES = ("Quick", "Standard", "Extended")
 # These are fixed, project-native commands. No manifest-supplied arbitrary execution.
@@ -29,7 +31,9 @@ CHECKS: dict[str, tuple[tuple[str, ...], int]] = {
     "structure": (("scripts/validate_structure.py",), 120),
     "manifest": (("scripts/validate_manifest.py",), 120),
     "utm_unit": (("-m", "pytest", "-q", "tests/runtime/test_unified_testing.py",
-                  "tests/runtime/test_utm_enhancement.py"), 180),
+                  "tests/runtime/test_utm_enhancement.py",
+                  "tests/runtime/test_utm_github_ci.py"), 180),
+    "overseer_contract": (("tests/behavior/test_overseer_specialist_knowledge.py",), 120),
     "runtime_core": (("-m", "pytest", "-q", "tests/runtime/test_runtime_core.py",
                       "tests/runtime/test_adapter_contracts.py"), 180),
     "runtime_suite": (("-m", "pytest", "-q", "tests/runtime"), 900),
@@ -37,6 +41,16 @@ CHECKS: dict[str, tuple[tuple[str, ...], int]] = {
     "architecture": (("scripts/validation/validate_architecture_boundaries.py",), 120),
     "runtime_guardrail": (("scripts/runtime_guardrail.py", "--enabled", "--enforce"), 120),
 }
+
+# Minimum defense in depth for evidence files; never store obvious credentials.
+SENSITIVE_OUTPUT = re.compile(
+    r"(?i)(\b(?:authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|"
+    r"client[_-]?secret|private[_-]?key|password|secret|token)\b\s*[:=]\s*)"
+    r"(?:Bearer\s+)?([^\s,;]+)"
+)
+
+def _redact_output(value: str) -> str:
+    return SENSITIVE_OUTPUT.sub(lambda m: m.group(1) + "[REDACTED]", value)
 
 OUTSIDE_CHECKS = {
     "browser-interaction", "browser-accessibility", "browser-responsive",
@@ -76,11 +90,12 @@ def _is_code(path: str) -> bool:
 
 def classify_changes(paths: list[str]) -> dict[str, bool]:
     lower = [p.lower().replace("\\", "/") for p in paths]
+    specialist_guidance = any(p.startswith("skills/") and p.endswith(".md") for p in lower)
     # Unknown non-document paths are not safe to dismiss as irrelevant.
     doc = lambda p: p.endswith(".md") and (p.startswith(("docs/", "skills/"))
                                       or p in {"readme.md", "changelog.md"})
     unmapped = any(not _is_code(p) and not doc(p) for p in lower)
-    code = any(_is_code(p) for p in lower) or unmapped
+    code = any(_is_code(p) for p in lower) or unmapped or specialist_guidance
     integration = unmapped or any(p.startswith(("orchestra_runtime/", "adapters/", ".github/",
                                     "machine/", "commands/", "scripts/"))
                       or "mcp" in p or "host" in p for p in lower)
@@ -98,7 +113,8 @@ def classify_changes(paths: list[str]) -> dict[str, bool]:
                        ("load_test", "stress_test", "resilience", "performance", "benchmark"))
                    for p in lower)
     return {"code": code, "integration": integration, "ui": ui,
-            "security": security, "pressure": pressure, "unmapped": unmapped}
+            "security": security, "pressure": pressure, "unmapped": unmapped,
+            "specialist_guidance": specialist_guidance}
 
 def stage_checks(stage: str, profile: str, paths: list[str]) -> list[str]:
     utm_only = all(
@@ -107,13 +123,26 @@ def stage_checks(stage: str, profile: str, paths: list[str]) -> list[str]:
                       "docs/project/UNIFIED_TESTING_MECHANISM.md", "docs/testing/UTM_",
                       "machine/schemas/utm-",
                       "machine/benchmarking/utm-enhancement-", "CHANGELOG.md",
-                      "README.json"))
+                      "README.json", "scripts/utm_github_ci.py",
+                      "tests/runtime/test_utm_github_ci.py",
+                      "tests/behavior/test_overseer_specialist_knowledge.py",
+                      "skills/overseer/UTM_ENHANCEMENT_VALIDATION_GUIDE.md",
+                      "skills/overseer/TESTING_CHECKLIST.md",
+                      "skills/overseer/RELEASE_READINESS_TEMPLATES.md",
+                      "skills/overseer/SKILL.md", "skills/cloak/SKILL.md",
+                      "skills/cipher/SKILL.md", "skills/dagger/SKILL.md",
+                      "adapters/codex/skills/overseer/",
+                      "adapters/codex/skills/cloak/SKILL.md",
+                      "adapters/codex/skills/cipher/SKILL.md",
+                      "adapters/codex/skills/dagger/SKILL.md"))
         for p in paths
     ) and bool(paths)
+    guidance_touched = any(p.startswith(("skills/", "adapters/codex/skills/")) for p in paths)
     mapping = {
         "T0": ["plan"],
         "T1": ["structure", "manifest"],
-        "T2": ["utm_unit"] if utm_only and profile == "Quick" else
+        "T2": (["utm_unit", "overseer_contract"] if guidance_touched else ["utm_unit"])
+              if utm_only and profile == "Quick" else
               (["runtime_suite"] if profile != "Quick" else
                ["runtime_core", "unmapped-functional-review"]),
         "T3": ["architecture", "runtime_core"],
@@ -169,7 +198,10 @@ def _run_check(check_id: str, *, limit: int, subject_sha: str = "") -> dict[str,
     cmd = [sys.executable, *args]
     stamp = datetime.now(timezone.utc).isoformat()
     begin = time.monotonic()
-    env = os.environ.copy()
+    # Project-native tests get the host runtime environment minus obvious secrets.
+    # This is credential minimization, not an OS filesystem isolation boundary.
+    env = {key: val for key, val in os.environ.items()
+           if not re.search(r"(?i)(?:token|password|secret|api[_-]?key|credential|authorization)", key)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
@@ -182,13 +214,21 @@ def _run_check(check_id: str, *, limit: int, subject_sha: str = "") -> dict[str,
         status, code = "BLOCKED", None
         stdout = str(exc.stdout or "")
         stderr = "Execution timed out; test evidence is not PASS."
-    # Preserve first-failure details. No retries or silent truncation without metadata.
+    # Keep first failures while guarding local evidence against incidental secrets.
+    raw_stdout, raw_stderr = stdout, stderr
+    stdout, stderr = _redact_output(stdout), _redact_output(stderr)
+    redacted = raw_stdout != stdout or raw_stderr != stderr
+    truncated = len(stdout) > 16_000_000 or len(stderr) > 16_000_000
+    if truncated:
+        stdout, stderr = stdout[:8_000_000] + stdout[-8_000_000:], stderr[:8_000_000] + stderr[-8_000_000:]
+        status = "BLOCKED"  # Incomplete output cannot establish a terminal PASS.
     digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
     return {"check_id": check_id, "status": status, "command": cmd,
             "source": "LOCAL_SUBPROCESS", "revision_sha": subject_sha,
             "start_utc": stamp, "duration_seconds": round(time.monotonic() - begin, 3),
             "exit_code": code, "stdout": stdout, "stderr": stderr,
-            "output_sha256": digest, "output_truncated": False,
+            "output_sha256": digest, "output_truncated": truncated,
+            "redaction_applied": redacted,
             "attempt": 1, "max_attempts": 1}
 
 def execute(plan: dict[str, Any], *, run: bool, timeout: int = 900) -> dict[str, Any]:
@@ -214,6 +254,7 @@ def execute(plan: dict[str, Any], *, run: bool, timeout: int = 900) -> dict[str,
     return {
         "schema_version": "kaos.utm-execution-report.v1",
         "run_invoked": run, "execution_identity_verified": post_verified,
+        "ci_verification": {"status": "NOT_RUN", "source": "PUBLIC_GITHUB_API"},
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "python_version": platform.python_version(), "platform": platform.platform(),
         "plan": plan, "checks": results, "external_checks": sorted(OUTSIDE_CHECKS),
@@ -253,8 +294,18 @@ def packet_from_report(report: dict[str, Any]) -> dict[str, Any]:
         stage_id = stage["stage_id"]
         names = stage["evidence_requirements"]
         proven = [n for n in names if _proven_check(report, n, sha)]
+        ci = report.get("ci_verification") or {}
+        ci_verified = ("cross-platform-ci" in names
+                       and ci.get("source") == "PUBLIC_GITHUB_API"
+                       and ci.get("status") == "PASS"
+                       and ci.get("revision_sha") == sha
+                       and ci.get("branch") == snap["branch"]
+                       and len(ci.get("workflows", [])) == 4
+                       and not ci.get("missing_or_failed"))
+        if ci_verified:
+            proven.append("cross-platform-ci")
         missing = [n for n in names if n not in proven]
-        failed = [n for n in proven if report["checks"][n]["status"] == "FAIL"]
+        failed = [n for n in proven if n in CHECKS and report["checks"][n]["status"] == "FAIL"]
         external_failed = [o for o in report.get("observations", [])
                            if o["check_id"] in names and o["claimed_result"] == "FAIL"]
         # No stage can claim PASS from fabricated, stale, or incomplete receipts.
@@ -268,7 +319,9 @@ def packet_from_report(report: dict[str, Any]) -> dict[str, Any]:
         else:
             result = "FAIL" if failed or external_failed else "PENDING" if missing else "PASS"
             refs = [f"check:{n}:sha256:{report['checks'][n]['output_sha256']}"
-                    for n in proven]
+                    for n in proven if n in CHECKS]
+            if ci_verified:
+                refs.append(f"github-ci:{sha}:sha256:{ci['workflow_jobs_sha256']}")
             refs += [f"external-negative:{o['check_id']}:{o['artifact_sha256'][0]}"
                      for o in external_failed]
         evidence.append({
@@ -357,10 +410,19 @@ def inspect_observations(path: Path | None, subject_sha: str,
 
 def build_report(profile: str, *, base: str = "origin/main",
                  run: bool = False, timeout: int = 900,
-                 observations: Path | None = None) -> dict[str, Any]:
+                 observations: Path | None = None,
+                 verify_ci: bool = False) -> dict[str, Any]:
     snapshot = repository_snapshot(base)
     plan = make_plan(snapshot, profile)
     report = execute(plan, run=run, timeout=timeout)
+    report["ci_verification"] = {"status": "NOT_RUN", "source": "PUBLIC_GITHUB_API"}
+    if verify_ci:
+        if not snapshot["worktree_clean"] or not repository_snapshot()["worktree_clean"]:
+            raise ValueError("CI verification requires clean candidate worktree")
+        if repository_snapshot()["revision_sha"] != snapshot["revision_sha"]:
+            raise ValueError("Candidate revision changed before CI verification")
+        report["ci_verification"] = verify_public_pr_ci(snapshot["revision_sha"],
+                                                       snapshot["branch"])
     outside = {req for stage in plan["stages"] for req in stage["evidence_requirements"]
                if req in OUTSIDE_CHECKS}
     report["observations"] = inspect_observations(observations, snapshot["revision_sha"],
@@ -380,6 +442,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--observations", type=Path,
                         help="Read-only import of provisional project-native evidence")
+    parser.add_argument("--verify-ci", action="store_true",
+                        help="Opt-in read-only public GitHub Actions head and job verification")
     args = parser.parse_args()
     if args.output and args.output.resolve().is_relative_to(ROOT.resolve()):
         parser.error("--output must be outside the candidate worktree")
@@ -387,7 +451,8 @@ def main() -> int:
         parser.error("--timeout must be between 1 and 900 seconds")
     try:
         report = build_report(args.profile, base=args.base, run=args.run,
-                              timeout=args.timeout, observations=args.observations)
+                              timeout=args.timeout, observations=args.observations,
+                              verify_ci=args.verify_ci)
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
         print(f"UTM_BLOCKED: {exc}", file=sys.stderr)
         return 2

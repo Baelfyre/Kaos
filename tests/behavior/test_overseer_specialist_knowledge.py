@@ -16,6 +16,7 @@ REQUIRED_SUPPORT = [
     "PROPERTY_MUTATION_COVERAGE_GUIDE.md",
     "FLAKY_ISOLATION_TEST_DATA_GUIDE.md",
     "CI_BROWSER_PERFORMANCE_MATRIX_GUIDE.md",
+    "UTM_ENHANCEMENT_VALIDATION_GUIDE.md",
     "examples/defect-triage-example.md",
     "examples/regression-readiness-example.md",
     "examples/release-readiness-example.md",
@@ -56,6 +57,10 @@ def main() -> None:
         if filename not in skill:
             raise AssertionError(f"Overseer progressive disclosure does not reference {filename}")
     require(skill, "exact revision, environment", "large matrix as proof")
+    require(read(SOURCE / "TESTING_CHECKLIST.md"),
+            "UTM_ENHANCEMENT_VALIDATION_GUIDE.md", "T0-T9")
+    utm = read(SOURCE / "UTM_ENHANCEMENT_VALIDATION_GUIDE.md")
+    require(utm, "T0", "T9", "GitHub", "PENDING", "Scribe", "Dagger", "Cipher", "Cloak")
 
     levels = read(SOURCE / "TEST_LEVEL_CONTRACT_GUIDE.md")
     require(

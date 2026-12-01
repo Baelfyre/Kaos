@@ -49,6 +49,12 @@ Before recommending a destructive scenario for execution or taking any execution
 Fail closed when approval, target scope, dry-run, or rollback requirements are missing or unclear.
 Phase 2 is simulation-only: the guardrail validates requests and writes a structured report, but it does not execute destructive operations and it blocks live destructive execution.
 
+## UTM T5/T6 Pressure and Resilience Handoff
+
+In the optional UTM contract, T5 capacity and T6 stress/recovery checks remain disabled until Conductor verifies a separate owner-approved isolated target, revision, maximum requests/concurrency/resources, duration, stop conditions, monitoring, recovery steps and scope. A UTM profile, plan, simulated outcome or PASS in another stage cannot authorize an execution. Missing authorization is PENDING/BLOCKED, never an assumed PASS or silent waiver.
+
+Dagger designs bounded non-production workload and fault scenarios and hands observed evidence to Overseer for readiness, with Cipher reviewing any security implication. Never infer permission to contact external or production targets or invoke restricted host-native Scribe.
+
 ## Scope Enforcement
 
 If the request is outside this specialist's scope, do not execute it. Return `SPECIALIST_REROUTE_REQUIRED` and recommend the correct specialist or Conductor.

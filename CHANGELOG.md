@@ -3,7 +3,9 @@
 - Add optional source-only UTM change-impact planning, Quick/Standard/Extended depth, bounded project-native checks, revision-bound execution reports, and fail-closed untrusted browser/security observation ingestion.
 - Preserve the existing T0-T9 aggregator and specialist ownership. Local command evidence does not satisfy independent T9, and imported PASS observations are provisional.
 - Introduce machine-readable execution-report and qualification-plan records with focused tests. Leave real browser pilot, external security review, bounded pressure-test approval, independent evaluation, default activation, merge, release and global installation separately gated.
-- This development is not included in the already merged v1.12.1 source candidate and must not silently change its release clearance.
+- The proposed follow-on refinement adds Overseer's optional T0-T9 evaluation guide, preserves Codex adapter-specific metadata while mirroring relevant Cloak/Cipher/Dagger/Overseer guidance, and verifies public GitHub CI with explicit read-only exact-head job checks.
+- No Scribe host execution, default runtime activation, pressure target or destructive test is introduced.
+- This development is not included in the already merged v1.12.1 source candidate and must not silently change its release clearance. Its inclusion in any final v1.12.1 release requires newly reviewed integrated source and release-specific clearance.
 
 ## Unreleased: Kontrolled Kaos v1.12.1 maintenance source candidate (December 1, 2026)
 

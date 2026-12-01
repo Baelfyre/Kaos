@@ -147,6 +147,21 @@ def test_fake_local_pass_receipts_are_not_accepted():
     assert "T2" in aggregate_packet(packet).pending_stages
 
 
+def test_overseer_guidance_change_requires_functional_and_regression_stages():
+    plan = utm.make_plan(snapshot(["skills/overseer/SKILL.md"]), "Quick")
+    assert {"T2", "T8", "T9"}.issubset(required(plan))
+    assert "T4" not in required(plan)
+
+
+def test_utm_specific_mirrored_adapters_keep_focused_unit_scope():
+    paths = ["scripts/utm_enhancement.py",
+             "adapters/codex/skills/overseer/SKILL.md",
+             "skills/overseer/UTM_ENHANCEMENT_VALIDATION_GUIDE.md"]
+    plan = utm.make_plan(snapshot(paths), "Quick")
+    assert next(s for s in plan["stages"] if s["stage_id"] == "T2")[
+        "evidence_requirements"] == ["utm_unit", "overseer_contract"]
+
+
 def test_unknown_profile_rejected():
     with pytest.raises(ValueError, match="Unknown profile"):
         utm.make_plan(snapshot([]), "Unlimited")
@@ -258,3 +273,35 @@ def test_quick_utm_candidate_with_machine_readme_uses_focused_tests():
     plan = utm.make_plan(snapshot(["scripts/utm_enhancement.py", "README.json", "CHANGELOG.md"]), "Quick")
     stage = next(x for x in plan["stages"] if x["stage_id"] == "T2")
     assert stage["evidence_requirements"] == ["utm_unit"]
+
+
+def test_sensitive_output_is_redacted_before_evidence_serialization(monkeypatch):
+    def fake_run(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1,
+            "password=ABC123 token: secret123 authorization: Bearer example123",
+            "client_secret=SECRET123")
+    monkeypatch.setattr(utm.subprocess, "run", fake_run)
+    result = utm._run_check("manifest", limit=10)
+    assert result["status"] == "FAIL"
+    assert result["redaction_applied"] is True
+    assert "ABC123" not in result["stdout"]
+    assert "secret123" not in result["stdout"]
+    assert "example123" not in result["stdout"]
+    assert "SECRET123" not in result["stderr"]
+    assert "[REDACTED]" in result["stdout"]
+
+
+def test_test_runner_does_not_forward_obvious_host_credentials(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "private")
+    monkeypatch.setenv("SERVICE_PASSWORD", "private")
+    monkeypatch.setenv("ORCHESTRA_APPROVED_BASE_SHA", SHA)
+    seen = {}
+    def fake_run(cmd, **kwargs):
+        seen.update(kwargs["env"])
+        return subprocess.CompletedProcess(cmd, 0, "ok", "")
+    monkeypatch.setattr(utm.subprocess, "run", fake_run)
+    result = utm._run_check("manifest", limit=10)
+    assert result["status"] == "PASS"
+    assert "GITHUB_TOKEN" not in seen
+    assert "SERVICE_PASSWORD" not in seen
+    assert seen["ORCHESTRA_APPROVED_BASE_SHA"] == SHA
