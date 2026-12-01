@@ -106,7 +106,8 @@ def stage_checks(stage: str, profile: str, paths: list[str]) -> list[str]:
                       "tests/runtime/test_unified_testing.py", "orchestra_runtime/unified_testing.py",
                       "docs/project/UNIFIED_TESTING_MECHANISM.md", "docs/testing/UTM_",
                       "machine/schemas/utm-",
-                      "machine/benchmarking/utm-enhancement-", "CHANGELOG.md"))
+                      "machine/benchmarking/utm-enhancement-", "CHANGELOG.md",
+                      "README.json"))
         for p in paths
     ) and bool(paths)
     mapping = {

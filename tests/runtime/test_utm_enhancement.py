@@ -252,3 +252,9 @@ def test_runnable_script_requires_integration_and_security_review():
     assert {"T3", "T7"}.issubset(required(plan))
     stage = next(x for x in plan["stages"] if x["stage_id"] == "T7")
     assert "security-review" in stage["evidence_requirements"]
+
+
+def test_quick_utm_candidate_with_machine_readme_uses_focused_tests():
+    plan = utm.make_plan(snapshot(["scripts/utm_enhancement.py", "README.json", "CHANGELOG.md"]), "Quick")
+    stage = next(x for x in plan["stages"] if x["stage_id"] == "T2")
+    assert stage["evidence_requirements"] == ["utm_unit"]
