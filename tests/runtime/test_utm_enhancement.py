@@ -103,7 +103,7 @@ def test_dirty_tree_never_passes_plan_stage():
     with pytest.raises(ValueError, match="clean"):
         utm.execute(plan, run=True)
 
-def test_check_runner_uses_shell_free_fixed_command_and_preserves_failure(monkeypatch):
+def test_check_runner_uses_shell_free_fixed_command_and_preserves_failure_status(monkeypatch):
     seen = {}
     def fake_run(cmd, **kwargs):
         seen["command"], seen["kwargs"] = cmd, kwargs
@@ -113,7 +113,10 @@ def test_check_runner_uses_shell_free_fixed_command_and_preserves_failure(monkey
     assert result["status"] == "FAIL"
     assert result["exit_code"] == 7
     assert result["attempt"] == 1
-    assert "first failure" in result["stdout"]
+    assert result["stdout"] == utm.OUTPUT_WITHHELD
+    assert result["stderr"] == utm.OUTPUT_WITHHELD
+    assert "first failure" not in str(result)
+    assert result["redaction_applied"] is True
     assert seen["command"][0] == utm.sys.executable
     assert seen["kwargs"]["check"] is False
     assert "shell" not in seen["kwargs"]
@@ -275,26 +278,53 @@ def test_quick_utm_candidate_with_machine_readme_uses_focused_tests():
     assert stage["evidence_requirements"] == ["utm_unit"]
 
 
-def test_sensitive_output_is_redacted_before_evidence_serialization(monkeypatch):
+def test_untrusted_output_never_enters_evidence_even_without_secret_labels(monkeypatch):
+    import json
+    # Construct a PEM-shaped synthetic fixture without embedding a literal
+    # private-key block signature in tracked source.
+    pem_header = "-----BEGIN " + "PRIVATE " + "KEY-----"
+    pem_footer = "-----END " + "PRIVATE " + "KEY-----"
+    synthetic_secrets = (
+        '"private_key": "SYNTHETIC_JSON_SECRET"',
+        "Bearer SYNTHETIC_UNLABELLED_BEARER",
+        f"{pem_header}\nSYNTHETIC_PEM_DATA\n{pem_footer}",
+    )
     def fake_run(cmd, **kwargs):
         return subprocess.CompletedProcess(cmd, 1,
-            "password=ABC123 token: secret123 authorization: Bearer example123",
-            "client_secret=SECRET123")
+            "\n".join(synthetic_secrets),
+            "traceback: password=ABC123; client_secret=SYNTHETIC_SECRET")
     monkeypatch.setattr(utm.subprocess, "run", fake_run)
     result = utm._run_check("manifest", limit=10)
     assert result["status"] == "FAIL"
+    assert result["exit_code"] == 1
     assert result["redaction_applied"] is True
-    assert "ABC123" not in result["stdout"]
-    assert "secret123" not in result["stdout"]
-    assert "example123" not in result["stdout"]
-    assert "SECRET123" not in result["stderr"]
-    assert "[REDACTED]" in result["stdout"]
+    assert result["stdout"] == utm.OUTPUT_WITHHELD
+    assert result["stderr"] == utm.OUTPUT_WITHHELD
+    serialized = json.dumps(result)
+    for secret in ("SYNTHETIC_JSON_SECRET", "SYNTHETIC_UNLABELLED_BEARER",
+                   "SYNTHETIC_PEM_DATA", "ABC123", "SYNTHETIC_SECRET"):
+        assert secret not in serialized
 
 
-def test_test_runner_does_not_forward_obvious_host_credentials(monkeypatch):
-    monkeypatch.setenv("GITHUB_TOKEN", "private")
-    monkeypatch.setenv("SERVICE_PASSWORD", "private")
+def test_timed_out_subprocess_output_is_withheld(monkeypatch):
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(["python"], 1, output=b"SYNTHETIC_TIMEOUT_SECRET")
+    monkeypatch.setattr(utm.subprocess, "run", timeout)
+    result = utm._run_check("manifest", limit=1)
+    assert result["status"] == "BLOCKED"
+    assert result["stdout"] == utm.OUTPUT_WITHHELD
+    assert "SYNTHETIC_TIMEOUT_SECRET" not in str(result)
+
+
+def test_test_runner_uses_strict_environment_allowlist(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-github-token")
+    monkeypatch.setenv("SERVICE_PASSWORD", "synthetic-password")
+    monkeypatch.setenv("SIGNING_PEM", "synthetic-private-key")
+    monkeypatch.setenv("AWS_SESSION", "synthetic-session")
+    monkeypatch.setenv("CUSTOM_AUTH_COOKIE", "synthetic-cookie")
+    monkeypatch.setenv("PYTHONSTARTUP", "synthetic-untrusted-hook")
     monkeypatch.setenv("ORCHESTRA_APPROVED_BASE_SHA", SHA)
+    monkeypatch.setenv("PATH", "synthetic-bin-path")
     seen = {}
     def fake_run(cmd, **kwargs):
         seen.update(kwargs["env"])
@@ -302,6 +332,11 @@ def test_test_runner_does_not_forward_obvious_host_credentials(monkeypatch):
     monkeypatch.setattr(utm.subprocess, "run", fake_run)
     result = utm._run_check("manifest", limit=10)
     assert result["status"] == "PASS"
-    assert "GITHUB_TOKEN" not in seen
-    assert "SERVICE_PASSWORD" not in seen
-    assert seen["ORCHESTRA_APPROVED_BASE_SHA"] == SHA
+    assert result["stdout"] == utm.OUTPUT_WITHHELD
+    assert seen["PATH"] == "synthetic-bin-path"
+    assert seen["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert set(seen) <= utm.TEST_ENV_ALLOWLIST | {"PYTHONDONTWRITEBYTECODE"}
+    for secret_name in ("GITHUB_TOKEN", "SERVICE_PASSWORD", "SIGNING_PEM",
+                        "AWS_SESSION", "CUSTOM_AUTH_COOKIE", "PYTHONSTARTUP",
+                        "ORCHESTRA_APPROVED_BASE_SHA"):
+        assert secret_name not in seen

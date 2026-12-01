@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import subprocess
 import sys
 import time
@@ -42,15 +41,22 @@ CHECKS: dict[str, tuple[tuple[str, ...], int]] = {
     "runtime_guardrail": (("scripts/runtime_guardrail.py", "--enabled", "--enforce"), 120),
 }
 
-# Minimum defense in depth for evidence files; never store obvious credentials.
-SENSITIVE_OUTPUT = re.compile(
-    r"(?i)(\b(?:authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|"
-    r"client[_-]?secret|private[_-]?key|password|secret|token)\b\s*[:=]\s*)"
-    r"(?:Bearer\s+)?([^\s,;]+)"
-)
+# Fixed, minimal host environment needed by project-native test processes.
+# Unknown environment variables, including unrecognized credential names, are denied.
+TEST_ENV_ALLOWLIST = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC",
+    "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+    "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+    "TEMP", "TMP", "TMPDIR", "VIRTUAL_ENV",
+    "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "TZ", "TERM", "CI",
+})
 
-def _redact_output(value: str) -> str:
-    return SENSITIVE_OUTPUT.sub(lambda m: m.group(1) + "[REDACTED]", value)
+# Subprocess output is untrusted. A regex cannot reliably distinguish an
+# unlabelled credential from ordinary text, so no raw output enters reports.
+OUTPUT_WITHHELD = "[UNTRUSTED_SUBPROCESS_OUTPUT_WITHHELD]"
+
+def _withhold_output(value: str) -> str:
+    return OUTPUT_WITHHELD if value else ""
 
 OUTSIDE_CHECKS = {
     "browser-interaction", "browser-accessibility", "browser-responsive",
@@ -198,10 +204,10 @@ def _run_check(check_id: str, *, limit: int, subject_sha: str = "") -> dict[str,
     cmd = [sys.executable, *args]
     stamp = datetime.now(timezone.utc).isoformat()
     begin = time.monotonic()
-    # Project-native tests get the host runtime environment minus obvious secrets.
-    # This is credential minimization, not an OS filesystem isolation boundary.
+    # Allow only required process plumbing, never arbitrary host credentials.
+    # This is environment minimization, not an OS filesystem isolation boundary.
     env = {key: val for key, val in os.environ.items()
-           if not re.search(r"(?i)(?:token|password|secret|api[_-]?key|credential|authorization)", key)}
+           if key.upper() in TEST_ENV_ALLOWLIST}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
@@ -214,14 +220,13 @@ def _run_check(check_id: str, *, limit: int, subject_sha: str = "") -> dict[str,
         status, code = "BLOCKED", None
         stdout = str(exc.stdout or "")
         stderr = "Execution timed out; test evidence is not PASS."
-    # Keep first failures while guarding local evidence against incidental secrets.
-    raw_stdout, raw_stderr = stdout, stderr
-    stdout, stderr = _redact_output(stdout), _redact_output(stderr)
-    redacted = raw_stdout != stdout or raw_stderr != stderr
+    # Preserve check identity and exit status, never untrusted child output.
+    # Even JSON, bearer strings and PEM blocks with no labels are withheld.
     truncated = len(stdout) > 16_000_000 or len(stderr) > 16_000_000
+    redacted = bool(stdout or stderr)
+    stdout, stderr = _withhold_output(stdout), _withhold_output(stderr)
     if truncated:
-        stdout, stderr = stdout[:8_000_000] + stdout[-8_000_000:], stderr[:8_000_000] + stderr[-8_000_000:]
-        status = "BLOCKED"  # Incomplete output cannot establish a terminal PASS.
+        status = "BLOCKED"  # An oversized output cannot establish PASS.
     digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
     return {"check_id": check_id, "status": status, "command": cmd,
             "source": "LOCAL_SUBPROCESS", "revision_sha": subject_sha,

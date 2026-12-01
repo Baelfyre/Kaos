@@ -35,7 +35,7 @@ Default behavior plans only. On a clean committed candidate, optional bounded lo
 
 `python scripts/utm_enhancement.py --profile Standard --run --output <local-evidence-file>`
 
-Only fixed project-native commands are used. Tests will not execute on a dirty tree. A report records exact candidate SHA, base, file inventory, selected stages, commands, exit codes, stdout/stderr, output hashes, attempts and environment. Reports should stay outside the repository.
+Only fixed project-native commands are used. Tests will not execute on a dirty tree. Child processes receive only an explicit minimal environment allowlist. Reports retain exact candidate SHA, base, file inventory, selected stages, commands, exit codes, attempts, withheld-output markers and hashes of those markers. Arbitrary subprocess stdout/stderr are not persisted, including on failure or timeout, because reliably redacting unknown secret formats is impossible. Reports should stay outside the repository.
 
 T9 remains PENDING pending independent review. Missing browser, security, CI and pressure evidence remains PENDING, not NOT_APPLICABLE or PASS. Test evidence grants no protected authority.
 
