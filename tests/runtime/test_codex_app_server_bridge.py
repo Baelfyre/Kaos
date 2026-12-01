@@ -1183,6 +1183,44 @@ def test_repository_snapshot_detects_git_config_metadata_change(tmp_path):
     assert "git-metadata:config" in changed_paths
 
 
+def test_directory_snapshot_bounds_entries_before_sorting(tmp_path, monkeypatch):
+    root = tmp_path / "many-files"
+    root.mkdir()
+    for number in range(4):
+        (root / f"file-{number}.txt").write_text("content", encoding="utf-8")
+    monkeypatch.setattr(bridge, "_MAX_REPOSITORY_SNAPSHOT_ENTRIES", 3)
+
+    with pytest.raises(bridge.CodexAppServerError, match="total entry-count limit"):
+        bridge._directory_snapshot(root)
+
+
+def test_directory_snapshot_limits_cumulative_nested_entries(tmp_path, monkeypatch):
+    root = tmp_path / "nested-files"
+    root.mkdir()
+    for name in ("a", "b"):
+        child = root / name
+        child.mkdir()
+        (child / "file.txt").write_text("content", encoding="utf-8")
+    monkeypatch.setattr(bridge, "_MAX_REPOSITORY_SNAPSHOT_ENTRIES", 3)
+
+    with pytest.raises(bridge.CodexAppServerError, match="total entry-count limit"):
+        bridge._directory_snapshot(root)
+
+
+def test_directory_snapshot_succeeds_at_total_entry_limit(tmp_path, monkeypatch):
+    root = tmp_path / "bounded-files"
+    root.mkdir()
+    for name in ("a", "b"):
+        child = root / name
+        child.mkdir()
+        (child / "file.txt").write_text("content", encoding="utf-8")
+    monkeypatch.setattr(bridge, "_MAX_REPOSITORY_SNAPSHOT_ENTRIES", 4)
+
+    inventory = json.loads(bridge._directory_snapshot(root))
+
+    assert [entry["path"] for entry in inventory] == ["a", "b"]
+
+
 def test_repository_snapshot_detects_empty_ignored_directory(tmp_path):
     root = tmp_path / "ignored-directory-repo"
     root.mkdir()

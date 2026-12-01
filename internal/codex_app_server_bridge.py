@@ -70,6 +70,7 @@ _MAX_IGNORED_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
 _MAX_IGNORED_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024
 _MAX_GIT_METADATA_FILE_BYTES = 4 * 1024 * 1024
 _MAX_REPOSITORY_SNAPSHOT_DIRECTORIES = 20_000
+_MAX_REPOSITORY_SNAPSHOT_ENTRIES = 100_000
 _MAX_SPECIALIST_SOURCE_BYTES = 1024 * 1024
 _MAX_APP_SERVER_STDERR_BYTES = 16 * 1024
 _APP_SERVER_STDERR_READ_BYTES = 4096
@@ -930,6 +931,7 @@ def _git_metadata_snapshot(root: Path) -> str:
 def _directory_snapshot(root: Path) -> str:
     pending: list[tuple[Path, str]] = [(root, ".")]
     entries: list[dict[str, str]] = []
+    scanned_entries = 0
     while pending:
         directory, relative = pending.pop()
         try:
@@ -941,7 +943,15 @@ def _directory_snapshot(root: Path) -> str:
             ):
                 raise CodexAppServerError("repository directory snapshot cannot traverse a link")
             with os.scandir(directory) as iterator:
-                children = sorted(iterator, key=lambda child: child.name)
+                children = []
+                for child in iterator:
+                    scanned_entries += 1
+                    if scanned_entries > _MAX_REPOSITORY_SNAPSHOT_ENTRIES:
+                        raise CodexAppServerError(
+                            "repository directory snapshot exceeded its total entry-count limit"
+                        )
+                    children.append(child)
+            children.sort(key=lambda child: child.name)
             after = directory.lstat()
         except OSError as exc:
             raise CodexAppServerError("repository directory snapshot failed") from exc
