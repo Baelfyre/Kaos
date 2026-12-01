@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Baelfyre/Kaos/blob/main/machine/schemas/utm-execution-report.v1.schema.json",
+  "title": "Kaos UTM Optional Execution Report v1",
+  "description": "Provisional test execution evidence. Never grants merge, deployment, release or activation authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "generated_utc", "python_version", "platform", "plan",
+    "checks", "external_checks", "observations", "run_invoked", "execution_identity_verified",
+    "live_browser_tested", "pressure_tests_executed", "utm_packet", "verdict"
+  ],
+  "properties": {
+    "schema_version": {"const": "kaos.utm-execution-report.v1"},
+    "generated_utc": {"type": "string", "format": "date-time"},
+    "python_version": {"type": "string"},
+    "platform": {"type": "string"},
+    "run_invoked": {"type": "boolean"},
+    "execution_identity_verified": {"type": "boolean"},
+    "live_browser_tested": {"const": false},
+    "pressure_tests_executed": {"const": false},
+    "external_checks": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "observations": {"type": "array", "maxItems": 32, "items": {"type": "object"}},
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "subject", "risk_signals", "stages",
+                   "runtime_integration_enabled", "protected_actions_authorized"],
+      "properties": {
+        "profile": {"enum": ["Quick", "Standard", "Extended"]},
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "revision_sha", "base_sha", "branch",
+                       "worktree_clean", "modified_files"],
+          "properties": {
+            "repository": {"type": "string", "minLength": 3},
+            "revision_sha": {"$ref": "#/$defs/sha"},
+            "base_sha": {"$ref": "#/$defs/sha"},
+            "branch": {"type": "string", "minLength": 1},
+            "worktree_clean": {"type": "boolean"},
+            "modified_files": {"type": "array", "uniqueItems": true,
+                               "items": {"type": "string", "minLength": 1}}
+          }
+        },
+        "risk_signals": {"type": "object", "additionalProperties": {"type": "boolean"}},
+        "stages": {"type": "array", "minItems": 10, "maxItems": 10,
+                   "items": {"type": "object"}},
+        "runtime_integration_enabled": {"const": false},
+        "protected_actions_authorized": {"const": false}
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/check"}
+    },
+    "utm_packet": {"type": "object"},
+    "verdict": {
+      "type": "object",
+      "required": ["disposition", "subject_sha", "release_authorized",
+                   "merge_authorized", "deployment_authorized",
+                   "policy_activation_authorized"],
+      "properties": {
+        "disposition": {"enum": ["BLOCKED", "WAIT_FOR_EVIDENCE",
+                                 "READINESS_EVIDENCE_COMPLETE"]},
+        "subject_sha": {"$ref": "#/$defs/sha"},
+        "release_authorized": {"const": false},
+        "merge_authorized": {"const": false},
+        "deployment_authorized": {"const": false},
+        "policy_activation_authorized": {"const": false}
+      }
+    }
+  },
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "check": {
+      "type": "object",
+      "required": ["check_id", "status", "attempt"],
+      "properties": {
+        "check_id": {"type": "string", "minLength": 1},
+        "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "BLOCKED", "INCONCLUSIVE"]},
+        "source": {"enum": ["LOCAL_SUBPROCESS"]},
+        "revision_sha": {"type": "string"},
+        "exit_code": {"type": ["integer", "null"]},
+        "stdout": {"type": "string"},
+        "stderr": {"type": "string"},
+        "output_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "command": {"type": "array", "items": {"type": "string"}},
+        "attempt": {"type": "integer", "minimum": 0},
+        "max_attempts": {"type": "integer", "minimum": 1},
+        "start_utc": {"type": "string", "format": "date-time"},
+        "duration_seconds": {"type": "number", "minimum": 0},
+        "output_truncated": {"type": "boolean"}
+      }
+    }
+  }
+}

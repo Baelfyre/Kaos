@@ -84,6 +84,19 @@ READINESS_EVIDENCE_COMPLETE
 
 `READINESS_EVIDENCE_COMPLETE` means only that every required T0-T9 stage has terminal PASS evidence for the packet revision. It does not authorize a transition.
 
+## Optional change-impact and execution enhancement candidate
+
+The source-only UTM enhancement adds an opt-in entry point, `scripts/utm_enhancement.py`. It does not change the existing T0-T9 v1 packet contract, activate runtime integration, or grant a specialist new authority.
+
+- Default invocation (`--profile Quick`) produces only a change-impact plan and a `WAIT_FOR_EVIDENCE` packet.
+- `--profile Standard --run --output <outside-repo-path>` runs a fixed, bounded set of existing project-native test commands only on clean committed revisions. Full stdout/stderr, timestamps, command IDs, exit codes, attempt identity, output hashes and post-run repository identity accompany the machine-readable report.
+- Quick/Standard/Extended profiles change execution depth, never authorization or evidence applicability. Unknown file categories escalate conservatively.
+- Optional `--observations <path>` reads provisional browser, CI and security observations without executing them. A claimed imported PASS is not independently verified and never substitutes for a local command result. Verified-hash negative observations block the relevant stage pending investigation.
+- T9 requires independent review; browser interactions, external security confirmation, cross-platform evidence and approved pressure tests cannot silently become PASS. Scribe host-native remains disabled.
+- Report schema: `machine/schemas/utm-execution-report.v1.schema.json`. Pilot risks and unapproved qualification thresholds: `machine/benchmarking/utm-enhancement-qualification-plan.v1.json`. Baseline audit: `docs/testing/UTM_ENHANCEMENT_BASELINE_20261201.md`.
+
+This capability is a development candidate until the exact integrated source, real-browser pilot, comparative evidence and governance are reviewed. It is **not** part of the held v1.12.1 publication clearance.
+
 ## Release intent and human sign-off
 
 The default `release_intent` is conceptually `NON_RELEASE`. A packet may explicitly describe a `RELEASE_CANDIDATE`, but this only changes the declared purpose of evidence collection.
