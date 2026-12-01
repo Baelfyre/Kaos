@@ -340,3 +340,65 @@ def test_test_runner_uses_strict_environment_allowlist(monkeypatch):
                         "AWS_SESSION", "CUSTOM_AUTH_COOKIE", "PYTHONSTARTUP",
                         "ORCHESTRA_APPROVED_BASE_SHA"):
         assert secret_name not in seen
+
+
+def test_t0_requires_source_bound_plan_proof():
+    plan = utm.make_plan(snapshot(["scripts/utm_enhancement.py"]), "Quick")
+    report = utm.execute(plan, run=False)
+    proof = next(e for e in utm.packet_from_report(report)["evidence"] if e["stage_id"] == "T0")
+    assert proof["result"] == "PASS"
+    assert proof["limitations"] == []
+    assert any(r.startswith("plan:sha256:") for r in proof["evidence_refs"])
+    plan["stages"][0]["evidence_requirements"] = []
+    missing = next(e for e in utm.packet_from_report(report)["evidence"] if e["stage_id"] == "T0")
+    assert missing["result"] == "PENDING"
+    assert missing["evidence_refs"] == []
+
+
+def test_subprocess_output_discarded_before_python_capture(monkeypatch):
+    import json
+    seen = {}
+    def fake_run(cmd, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(cmd, 8,
+            "SYNTHETIC_SECRET_DO_NOT_RETAIN", "SYNTHETIC_PRIVATE_STDERR")
+    monkeypatch.setattr(utm.subprocess, "run", fake_run)
+    result = utm._run_check("manifest", limit=10)
+    assert seen["stdout"] is subprocess.DEVNULL
+    assert seen["stderr"] is subprocess.DEVNULL
+    assert "capture_output" not in seen
+    assert result["status"] == "FAIL"
+    assert result["exit_code"] == 8
+    assert result["stdout"] == utm.OUTPUT_WITHHELD
+    assert result["stderr"] == utm.OUTPUT_WITHHELD
+    assert result["redaction_applied"] is True
+    assert result["output_truncated"] is False
+    assert "SYNTHETIC_SECRET_DO_NOT_RETAIN" not in json.dumps(result)
+    assert "SYNTHETIC_PRIVATE_STDERR" not in json.dumps(result)
+
+
+def test_imported_observation_secret_metadata_withheld(tmp_path):
+    import json
+    receipt = _observation_fixture(tmp_path)
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    data["observations"][0]["runner"] = "SYNTHETIC_SECRET_RUNNER"
+    data["observations"][0]["command"] = ["tool", "--secret=SYNTHETIC_SECRET_ARGUMENT"]
+    data["observations"][0]["interaction_assertions"] = ["SYNTHETIC_SECRET_ASSERTION"]
+    receipt.write_text(json.dumps(data), encoding="utf-8")
+    imported = utm.inspect_observations(receipt, SHA, {"browser-interaction"})
+    output = json.dumps(imported)
+    for secret in ("SYNTHETIC_SECRET_RUNNER", "SYNTHETIC_SECRET_ARGUMENT",
+                   "SYNTHETIC_SECRET_ASSERTION"):
+        assert secret not in output
+    assert imported[0]["command_sha256"]
+    assert imported[0]["assertion_count"] == 1
+    assert imported[0]["viewport"] == "390x844"
+    assert imported[0]["claimed_result"] == "PASS"
+    assert imported[0]["verification"] == "PROVISIONAL_UNTRUSTED_INPUT"
+
+
+def test_oversized_imported_observations_rejected_before_json_parse(tmp_path):
+    receipt = tmp_path / "oversized-observations.json"
+    receipt.write_bytes(b"Z" * 1_000_001)
+    with pytest.raises(ValueError, match="size bound"):
+        utm.inspect_observations(receipt, SHA, {"browser-interaction"})

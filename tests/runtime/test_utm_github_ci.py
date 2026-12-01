@@ -106,3 +106,41 @@ def test_stale_ci_never_closes_cross_platform_requirement():
     packet = utm.packet_from_report(report)
     assert not any(ref.startswith("github-ci:") for ev in packet["evidence"]
                    for ref in ev["evidence_refs"])
+
+
+def test_latest_run_supersedes_older_successful_rerun():
+    def new_failure(path):
+        if path.startswith("/actions/runs?"):
+            data = valid_fetch(path)
+            # Older rerun has the higher attempt number, but is NOT latest run.
+            data["workflow_runs"][0]["run_attempt"] = 12
+            data["workflow_runs"][0]["run_number"] = 10
+            data["workflow_runs"].append({
+                "id": 900, "name": list(ci.REQUIRED_JOBS)[0],
+                "event": "pull_request", "head_sha": SHA, "head_branch": BRANCH,
+                "status": "completed", "conclusion": "failure",
+                "run_attempt": 1, "run_number": 11,
+            })
+            return data
+        if path.startswith("/actions/runs/900/"):
+            name = list(ci.REQUIRED_JOBS)[0]
+            jobs = [{"id": j, "name": n, "status": "completed",
+                     "conclusion": "failure", "head_sha": SHA}
+                    for j, n in enumerate(ci.REQUIRED_JOBS[name], start=100)]
+            return {"jobs": jobs, "total_count": len(jobs)}
+        return valid_fetch(path)
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=new_failure)
+    assert record["status"] != "PASS"
+    assert record["workflows"][0]["id"] == 900
+    assert any("failure" in x for x in record["missing_or_failed"])
+
+
+def test_incomplete_workflow_inventory_fails_closed():
+    def paginated(path):
+        data = valid_fetch(path)
+        if path.startswith("/actions/runs?"):
+            data["total_count"] = len(data["workflow_runs"]) + 1
+        return data
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=paginated)
+    assert record["status"] == "BLOCKED"
+    assert any("API_UNVERIFIED" in x for x in record["missing_or_failed"])

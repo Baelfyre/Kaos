@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -54,9 +55,6 @@ TEST_ENV_ALLOWLIST = frozenset({
 # Subprocess output is untrusted. A regex cannot reliably distinguish an
 # unlabelled credential from ordinary text, so no raw output enters reports.
 OUTPUT_WITHHELD = "[UNTRUSTED_SUBPROCESS_OUTPUT_WITHHELD]"
-
-def _withhold_output(value: str) -> str:
-    return OUTPUT_WITHHELD if value else ""
 
 OUTSIDE_CHECKS = {
     "browser-interaction", "browser-accessibility", "browser-responsive",
@@ -210,23 +208,19 @@ def _run_check(check_id: str, *, limit: int, subject_sha: str = "") -> dict[str,
            if key.upper() in TEST_ENV_ALLOWLIST}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
-        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                           errors="replace", timeout=min(timeout, limit), env=env,
-                           check=False)
+        # No child output is required for a PASS/FAIL verdict. Discard at the
+        # OS pipe boundary rather than buffering and redacting after capture.
+        p = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=min(timeout, limit),
+                           env=env, check=False)
         status = "PASS" if p.returncode == 0 else "FAIL"
         code: int | None = p.returncode
-        stdout, stderr = p.stdout, p.stderr
-    except subprocess.TimeoutExpired as exc:
+    except subprocess.TimeoutExpired:
         status, code = "BLOCKED", None
-        stdout = str(exc.stdout or "")
-        stderr = "Execution timed out; test evidence is not PASS."
-    # Preserve check identity and exit status, never untrusted child output.
-    # Even JSON, bearer strings and PEM blocks with no labels are withheld.
-    truncated = len(stdout) > 16_000_000 or len(stderr) > 16_000_000
-    redacted = bool(stdout or stderr)
-    stdout, stderr = _withhold_output(stdout), _withhold_output(stderr)
-    if truncated:
-        status = "BLOCKED"  # An oversized output cannot establish PASS.
+    # Child output never enters Python memory or persisted evidence.
+    stdout = stderr = OUTPUT_WITHHELD
+    truncated = False
+    redacted = True
     digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
     return {"check_id": check_id, "status": status, "command": cmd,
             "source": "LOCAL_SUBPROCESS", "revision_sha": subject_sha,
@@ -315,10 +309,26 @@ def packet_from_report(report: dict[str, Any]) -> dict[str, Any]:
                            if o["check_id"] in names and o["claimed_result"] == "FAIL"]
         # No stage can claim PASS from fabricated, stale, or incomplete receipts.
         if stage_id == "T0":
-            result = ("PASS" if snap["worktree_clean"] and
+            # T0 requires an actual, revision-bound plan, not just a clean tree.
+            plan_valid = (
+                "plan" in names
+                and plan.get("subject") == snap
+                and isinstance(plan.get("stages"), list)
+                and {s.get("stage_id") for s in plan["stages"]} == set(STAGE_IDS)
+                and len(plan["stages"]) == len(STAGE_IDS)
+                and all(isinstance(s.get("evidence_requirements"), list)
+                        for s in plan["stages"])
+            )
+            if plan_valid:
+                proven.append("plan")
+                missing = [n for n in names if n not in proven]
+            result = ("PASS" if plan_valid and not missing and
+                      snap["worktree_clean"] and
                       (not report.get("run_invoked") or report.get("execution_identity_verified"))
                       else "PENDING")
-            refs = [f"git:{sha}"] if result == "PASS" else []
+            plan_digest = hashlib.sha256(json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            refs = ([f"git:{sha}", f"plan:sha256:{plan_digest}"]
+                    if result == "PASS" else [])
         elif stage_id == "T9":
             result, refs = "PENDING", []
         else:
@@ -353,7 +363,15 @@ def inspect_observations(path: Path | None, subject_sha: str,
     """
     if path is None:
         return []
-    data = json.loads(path.read_text(encoding="utf-8"))
+    # Read only a bounded input. Untrusted observation files are not receipts
+    # and may contain secrets in free-text metadata.
+    if path.stat().st_size > 1_000_000:
+        raise ValueError("External observation input exceeds size bound")
+    with path.open("rb") as observation_file:
+        payload = observation_file.read(1_000_001)
+    if len(payload) > 1_000_000:
+        raise ValueError("External observation input exceeds size bound")
+    data = json.loads(payload)
     if (not isinstance(data, dict) or
         data.get("schema_version") != "kaos.utm-observations.v1" or
         data.get("revision_sha") != subject_sha):
@@ -374,14 +392,19 @@ def inspect_observations(path: Path | None, subject_sha: str,
             raise ValueError("External observation check or result invalid/not applicable")
         runner = entry.get("runner")
         command = entry.get("command")
-        if (not isinstance(runner, str) or not runner.strip() or
-            not isinstance(command, list) or not command or
-            any(not isinstance(x, str) or not x for x in command)):
-            raise ValueError("External observation lacks executable provenance")
+        if (not isinstance(runner, str) or not runner.strip() or len(runner) > 128 or
+            not isinstance(command, list) or not 1 <= len(command) <= 32 or
+            any(not isinstance(x, str) or not x or len(x) > 4096 for x in command)):
+            raise ValueError("External observation lacks bounded executable provenance")
+        assertions = entry.get("interaction_assertions")
+        browser_engine = entry.get("browser_engine")
+        viewport = entry.get("viewport")
         if check_id.startswith("browser-"):
-            if (not entry.get("browser_engine") or not entry.get("viewport") or
-                not entry.get("interaction_assertions")):
-                raise ValueError("Browser observation lacks engine/viewport/interaction assertion")
+            if (browser_engine not in {"chromium", "firefox", "webkit"} or
+                not isinstance(viewport, str) or not re.fullmatch(r"\d{2,4}x\d{2,4}", viewport) or
+                not isinstance(assertions, list) or not 1 <= len(assertions) <= 32 or
+                any(not isinstance(s, str) or not s or len(s) > 4096 for s in assertions)):
+                raise ValueError("Browser observation lacks bounded engine/viewport/assertions")
         artifacts = entry.get("artifacts", [])
         if not isinstance(artifacts, list) or len(artifacts) > 8:
             raise ValueError("External artifacts must be bounded")
@@ -403,10 +426,17 @@ def inspect_observations(path: Path | None, subject_sha: str,
         if result in {"PASS", "FAIL"} and not hashes:
             raise ValueError("Terminal external observations require a real artifact")
         normalized.append({
-            "check_id": check_id, "claimed_result": result, "runner": runner,
-            "command": command, "browser_engine": entry.get("browser_engine"),
-            "viewport": entry.get("viewport"), "interaction_assertions":
-                entry.get("interaction_assertions"),
+            "check_id": check_id, "claimed_result": result,
+            # Keep a digest and non-sensitive platform data, not arbitrary
+            # user-provided commands, runner identifiers or assertion strings.
+            "runner": "[UNTRUSTED_RUNNER_WITHHELD]",
+            "command": ["[UNTRUSTED_COMMAND_WITHHELD]"],
+            "command_sha256": hashlib.sha256(json.dumps(command).encode()).hexdigest(),
+            "browser_engine": browser_engine if check_id.startswith("browser-") else None,
+            "viewport": viewport if check_id.startswith("browser-") else None,
+            "interaction_assertions": (["[UNTRUSTED_ASSERTIONS_WITHHELD]"]
+                                        if check_id.startswith("browser-") else None),
+            "assertion_count": len(assertions) if check_id.startswith("browser-") else 0,
             "artifact_sha256": hashes,
             "verification": "PROVISIONAL_UNTRUSTED_INPUT",
         })

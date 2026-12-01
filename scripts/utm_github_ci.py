@@ -60,6 +60,8 @@ def verify_public_pr_ci(sha: str, branch: str, *, fetch=_get) -> dict[str, Any]:
         runs = data.get("workflow_runs")
         if not isinstance(runs, list):
             raise ValueError("GitHub workflow inventory missing")
+        if int(data.get("total_count", len(runs))) > len(runs):
+            raise ValueError("GitHub workflow inventory pagination incomplete")
         for name, required_jobs in REQUIRED_JOBS.items():
             candidates = [
                 run for run in runs if isinstance(run, dict)
@@ -69,7 +71,12 @@ def verify_public_pr_ci(sha: str, branch: str, *, fetch=_get) -> dict[str, Any]:
             if not candidates:
                 result["missing_or_failed"].append(f"{name}:NOT_RUN")
                 continue
-            run = max(candidates, key=lambda x: int(x.get("run_attempt") or 1))
+            # run_attempt orders retries within ONE run; it must never
+            # elevate an old successful rerun over a newer failed run.
+            run = max(candidates, key=lambda x: (
+                int(x.get("run_number") or 0), int(x.get("id") or 0),
+                int(x.get("run_attempt") or 1),
+            ))
             run_id = run.get("id")
             if not isinstance(run_id, int) or run_id < 1:
                 raise ValueError("Invalid GitHub run identity")
