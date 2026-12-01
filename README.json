@@ -93,6 +93,33 @@
       "unregistered_future_phases": "FAIL_CLOSED_APPLICABLE",
       "authority_note": "Phase registration is not a lifecycle whitelist or assurance bypass; AQ15+ and inventory expansion require fresh human governance authority."
     },
+    "host_native_scribe_execution_candidate": {
+      "status": "OFFLINE_VALIDATED_LIVE_PROOF_PENDING",
+      "purpose": "Explicit opt-in read-only Scribe execution through the Codex App Server; the default MCP entry point remains route-only.",
+      "default_route_only_entrypoint": "scripts/mcp_server.py",
+      "opt_in_entrypoint": "scripts/mcp_server_host_native.py",
+      "allowlist": [
+        {"specialist": "scribe", "command": "review-docs"}
+      ],
+      "recovery_qualification_settings": {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "max",
+        "approval_policy": "never",
+        "sandbox": "read-only",
+        "network_access": false,
+        "effective_mcp_servers": "empty"
+      },
+      "machine_sources": [
+        "internal/kaos_host_native_mcp.py",
+        "internal/codex_app_server_bridge.py",
+        "orchestra_runtime/mcp_specialist_execution.py"
+      ],
+      "human_sources": [
+        "docs/architecture/README.md"
+      ],
+      "functional_proof": "LIVE_SCRIBE_RECEIPT_NOT_YET_VERIFIED",
+      "activation": "REQUIRES_OWNER_APPROVAL"
+    },
     "specialist_orchestration": {
       "status": "IMPLEMENTED",
       "machine_sources": [

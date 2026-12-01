@@ -83,6 +83,28 @@ For UAI integrations, host transport selection is separate from specialist and w
 - [Developer Portal](../developer/README.md)
 - [MCP stdio Transport](../developer/MCP_STDIO_TRANSPORT.md)
 
+### Optional host-native Scribe bridge (recovery candidate)
+
+The ordinary `scripts/mcp_server.py` entry point remains **route-only**. The separate
+`scripts/mcp_server_host_native.py --config <config.json>` entry point requires an
+explicit host opt-in, strict JSON configuration, and the sole permitted
+`scribe/review-docs` specialist-command pair. It is not a replacement for the
+default Conductor routing or authorization model.
+
+The current recovery qualification requests `gpt-6-luna` with `max` reasoning.
+The bridge requires explicit operator model and effort selection, a read-only
+network-disabled sandbox, and `never` approval. Before starting the child App
+Server, it requires an empty effective Codex MCP-server inventory. It verifies
+reported host model, reasoning effort, approval policy, and sandbox restrictions,
+then binds the execution result to source identity and repository snapshots.
+These checks fail closed if required evidence or permissions are missing.
+
+**Status:** The isolated implementation and offline tests have been validated,
+but no successful live Scribe document analysis with a host-bound execution
+receipt has been established. Do not describe this optional route as production
+ready or activate it globally on the strength of tests or this documentation.
+Live qualification, merging, and activation require the applicable owner gates.
+
 ## Representation architecture
 
 Orchestra uses different formats for different authority needs:
