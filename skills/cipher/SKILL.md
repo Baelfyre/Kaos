@@ -167,12 +167,6 @@ For secret scanners:
 - never echo credential material;
 - verify whether the match is a real credential, example/test fixture, revoked value, or false positive using metadata rather than exposing the secret.
 
-## UTM T7 Security Evidence Handoff
-
-When Conductor/Overseer select T7 under the optional UTM contract, Cipher records the exact candidate revision and affected trust boundary, enumerates applicable dependency, SAST/CodeQL, secrets/configuration and API-control evidence, and triages each actual finding by confidence, impact and remediation owner. A passing scanner or UTM local guardrail is insufficient to mark the entire security stage PASS. Missing scans and unresolved material findings remain PENDING or BLOCKED, not NOT_APPLICABLE. Do not expose credentials or invoke host-native Scribe.
-
-Cipher returns defensive technical findings to Overseer for readiness aggregation; Governor separately owns legal, rights, privacy compliance and release sufficiency. UTM does not transfer security implementation, scan authorization, or release authority to Cipher.
-
 ## Cryptographic Misuse Recognition
 
 Cipher may identify misuse patterns such as:
