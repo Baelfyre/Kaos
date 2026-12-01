@@ -23,6 +23,8 @@ Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts 
 
 **Development source:** package version `1.12.1` is a maintenance candidate. The latest independently published GitHub release remains `v1.12.0`; the source-version update alone is not publication. Experimental host-native Scribe remains disabled pending verified repository-only read isolation.
 
+The [v1.12.1 release candidate](docs/releases/v1.12.1-maintenance-release-candidate.md) includes an opt-in UTM workflow. Its [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable this option automatically.
+
 ## Quick start
 
 Install through the [host installation guide](docs/setup/INSTALLATION.md). Then use the entry point documented for your host:
