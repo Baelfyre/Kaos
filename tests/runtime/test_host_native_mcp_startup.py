@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from internal import kaos_host_native_mcp as host_native
-from orchestra_runtime.specialist_execution import SpecialistExecutionMode
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,7 +71,9 @@ def test_host_native_config_rejects_duplicate_json_fields(tmp_path: Path) -> Non
         host_native.load_host_native_mcp_config(config_path)
 
 
-def test_host_native_builder_preserves_explicit_selection_and_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_host_native_builder_fails_closed_before_transport_or_app_server_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: dict[str, object] = {}
 
     def build_transport(root: Path, **kwargs: object):
@@ -87,17 +88,8 @@ def test_host_native_builder_preserves_explicit_selection_and_is_opt_in(monkeypa
         allowed_specialist_command_pairs=(("scribe", "review-docs"),),
     )
 
-    transport = host_native.build_host_native_mcp_transport(ROOT, config)
-    factory = captured["execution_engine_factory"]
-    engine = factory()  # type: ignore[operator]
+    with pytest.raises(ValueError, match="repository-only read isolation is unsupported"):
+        host_native.build_host_native_mcp_transport(ROOT, config)
 
-    assert transport is not None
-    assert captured["root"] == ROOT.resolve()
-    assert captured["execution_mode"] is SpecialistExecutionMode.HOST_NATIVE
-    assert captured["allowed_specialist_command_pairs"] == (("scribe", "review-docs"),)
-    assert engine._config.model == "gpt-6-luna"
-    assert engine._config.reasoning_effort == "max"
-    assert engine._config.approval_policy == "never"
-    assert engine._config.sandbox_mode == "read-only"
-    assert engine._config.network_access is False
-    assert engine.last_host_command == ()
+    assert host_native.CODEX_READ_ROOT_ISOLATION_SUPPORTED is False
+    assert captured == {}

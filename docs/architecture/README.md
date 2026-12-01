@@ -91,19 +91,27 @@ explicit host opt-in, strict JSON configuration, and the sole permitted
 `scribe/review-docs` specialist-command pair. It is not a replacement for the
 default Conductor routing or authorization model.
 
-The current recovery qualification requests `gpt-6-luna` with `max` reasoning.
-The bridge requires explicit operator model and effort selection, a read-only
-network-disabled sandbox, and `never` approval. Before starting the child App
-Server, it requires an empty effective Codex MCP-server inventory. It verifies
-reported host model, reasoning effort, approval policy, and sandbox restrictions,
-then binds the execution result to source identity and repository snapshots.
-These checks fail closed if required evidence or permissions are missing.
+The installed Codex CLI 0.172.0 App Server schema exposes only `networkAccess`
+under a `readOnly` sandbox; it has no readable-root restriction. A repository
+working directory and disabled network do not isolate reads from files outside
+the repository. The host-native transport builder therefore fails closed before
+constructing the MCP transport or starting an App Server. The default route-only
+entry point remains available.
 
-**Status:** The isolated implementation and offline tests have been validated,
-but no successful live Scribe document analysis with a host-bound execution
+The bridge still applies the selected reasoning effort through the supported
+`thread/start` `config.model_reasoning_effort` setting before attesting the
+returned thread effort, and it retains explicit `turn/start` effort and strict
+attestation. Repository effect evidence covers HEAD/tree/status, selected local
+Git metadata, ignored-file content and metadata, and directory inventory. A
+matching snapshot is reported only for those recorded scopes; external host
+effects are explicitly outside that evidence.
+
+**Status:** Host-native execution is blocked until the host can enforce a
+repository-only read scope. No live Scribe analysis or host-bound execution
 receipt has been established. Do not describe this optional route as production
-ready or activate it globally on the strength of tests or this documentation.
-Live qualification, merging, and activation require the applicable owner gates.
+ready or activate it globally on the strength of offline tests or this
+documentation. Any future live qualification, merging, or activation requires
+the applicable owner gates.
 
 ## Representation architecture
 

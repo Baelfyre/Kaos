@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import threading
@@ -19,6 +20,12 @@ from orchestra_runtime.specialist_execution import (
     SpecialistExecutionStatus,
     SpecialistSideEffectClass,
 )
+
+
+@pytest.fixture(autouse=True)
+def _allow_only_synthetic_bridge_execution(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the bridge internals without weakening the production read-scope gate."""
+    monkeypatch.setattr(bridge, "CODEX_READ_ROOT_ISOLATION_SUPPORTED", True)
 
 
 class FakeClient:
@@ -43,10 +50,16 @@ class FakeClient:
         if method == "initialize":
             return {"userAgent": "fake-codex"}
         if method == "thread/start":
+            thread_config = params.get("config")
+            configured_effort = (
+                thread_config.get("model_reasoning_effort")
+                if isinstance(thread_config, dict)
+                else "low"
+            )
             return {
                 "thread": {"id": "thread-1"},
                 "model": params["model"],
-                "reasoningEffort": None,
+                "reasoningEffort": configured_effort,
                 "approvalPolicy": "never",
                 "sandbox": {"type": "readOnly", "networkAccess": False},
             }
@@ -125,12 +138,14 @@ def _runner(*args, **kwargs):
     return "codex-cli 0.172.0"
 
 
-def _snapshot(*, head="head", tree="tree", status=(), ignored=()):
+def _snapshot(*, head="head", tree="tree", status=(), ignored=(), metadata=(), directories=()):
     return (
         head,
         tree,
         json.dumps(list(status), sort_keys=True, separators=(",", ":")),
         json.dumps(list(ignored), sort_keys=True, separators=(",", ":")),
+        json.dumps(list(metadata), sort_keys=True, separators=(",", ":")),
+        json.dumps(list(directories), sort_keys=True, separators=(",", ":")),
     )
 
 
@@ -160,6 +175,19 @@ def _engine(root: Path, **kwargs):
         config=kwargs.pop("config", bridge.CodexAppServerConfig()),
         **kwargs,
     )
+
+
+def test_unsupported_read_scope_blocks_direct_engine_before_host_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _root(tmp_path)
+    monkeypatch.setattr(bridge, "CODEX_READ_ROOT_ISOLATION_SUPPORTED", False)
+    receipt = _engine(root).execute(_request(root))
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.reason_code == "HOST_READ_SCOPE_UNSUPPORTED"
+    assert "read isolation is unsupported" in receipt.output
+    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert FakeClient.instances == []
 
 
 def _child_app_server_factory(script: str, instances: list[object]):
@@ -193,7 +221,7 @@ def test_app_server_exit_during_initialize_fails_receipt_and_stops_rpc_sequence(
 
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert receipt.status is not SpecialistExecutionStatus.COMPLETED
-    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert receipt.side_effect_class is SpecialistSideEffectClass.READ_ONLY
     assert "method=initialize" in receipt.output
     assert "category=child_exit" in receipt.output
     assert "exit_status=31" in receipt.output
@@ -221,7 +249,7 @@ def test_app_server_exit_during_thread_start_prevents_turn_start(tmp_path):
     ).execute(_request(root))
 
     assert receipt.status is SpecialistExecutionStatus.FAILED
-    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert receipt.side_effect_class is SpecialistSideEffectClass.READ_ONLY
     assert "method=thread/start" in receipt.output
     assert "category=child_exit" in receipt.output
     assert "exit_status=32" in receipt.output
@@ -612,7 +640,7 @@ def test_rpc_timeout_produces_a_non_success_timeout_receipt(tmp_path):
     assert receipt.status is SpecialistExecutionStatus.TIMED_OUT
     assert receipt.status is not SpecialistExecutionStatus.COMPLETED
     assert receipt.reason_code == "HOST_EXECUTION_TIMED_OUT"
-    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert receipt.side_effect_class is SpecialistSideEffectClass.READ_ONLY
     assert "method=initialize category=rpc_timeout" in receipt.output
     assert TimedOutClient.instances[-1].requests[0][0] == "initialize"
 
@@ -786,7 +814,8 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert receipt.changed_paths == ()
     assert receipt.host_identity == "codex-cli 0.172.0"
     assert "codex-model:gpt-5.6-sol" in receipt.evidence_refs
-    assert "codex-effects:before-after-repository-snapshot-unchanged" in receipt.evidence_refs
+    assert "codex-effects:head-tree-status-ignored-files-directories-git-metadata-unchanged" in receipt.evidence_refs
+    assert "codex-effects:external-host-effects-not-measured" in receipt.evidence_refs
     assert f"specialist-source-sha256:{request.skill_source_digest}" in receipt.evidence_refs
     receipt.assert_matches(request, engine_id=engine.engine_id, engine_version=engine.engine_version)
 
@@ -818,6 +847,7 @@ def test_completed_read_only_receipt_binds_host_and_specialist(tmp_path):
     assert thread_params["approvalPolicy"] == "never"
     assert thread_params["sandbox"] == "read-only"
     assert thread_params["ephemeral"] is True
+    assert "config" not in thread_params
     assert request.request_id in str(thread_params["developerInstructions"])
     assert "Trusted scribe fixture guidance" in str(thread_params["developerInstructions"])
 
@@ -883,26 +913,95 @@ def test_unavailable_effective_mcp_inventory_fails_closed_and_redacts_runner_err
     assert engine.last_host_command == ()
 
 
-def test_reasoning_effort_is_forwarded_only_when_configured(tmp_path):
+def test_reasoning_effort_overrides_profile_default_before_thread_attestation(tmp_path):
     root = _root(tmp_path)
     FakeClient.messages = _completed_messages()
 
-    class ReasoningEffortClient(FakeClient):
+    class ProfileDefaultClient(FakeClient):
         def request(self, method: str, params: dict[str, object], *, timeout: int):
             result = super().request(method, params, timeout=timeout)
             if method == "thread/start":
-                result["reasoningEffort"] = "high"
+                thread_config = params.get("config")
+                result["reasoningEffort"] = (
+                    thread_config.get("model_reasoning_effort", "low")
+                    if isinstance(thread_config, dict)
+                    else "low"
+                )
             return result
 
     engine = _engine(
         root,
-        client_factory=ReasoningEffortClient,
+        client_factory=ProfileDefaultClient,
         config=bridge.CodexAppServerConfig(reasoning_effort="high"),
     )
     receipt = engine.execute(_request(root))
     assert receipt.status is SpecialistExecutionStatus.COMPLETED
     client = FakeClient.instances[-1]
+    assert client.requests[1][1]["config"] == {"model_reasoning_effort": "high"}
     assert client.requests[2][1]["effort"] == "high"
+
+
+def test_profile_default_mismatch_fails_before_turn_start(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.messages = _completed_messages()
+
+    class MismatchedProfileClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            result = super().request(method, params, timeout=timeout)
+            if method == "thread/start":
+                result["reasoningEffort"] = "low"
+            return result
+
+    engine = _engine(
+        root,
+        client_factory=MismatchedProfileClient,
+        config=bridge.CodexAppServerConfig(reasoning_effort="high"),
+    )
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "requested reasoning effort" in receipt.output
+    client = FakeClient.instances[-1]
+    assert client.requests[1][1]["config"] == {"model_reasoning_effort": "high"}
+    assert [method for method, _params in client.requests] == ["initialize", "thread/start"]
+
+
+def test_configured_turn_effort_requires_exact_attestation(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.messages = _completed_messages()
+
+    class MissingTurnEffortClient(FakeClient):
+        def request(self, method: str, params: dict[str, object], *, timeout: int):
+            result = super().request(method, params, timeout=timeout)
+            if method == "turn/start":
+                result["turn"].pop("effort", None)
+            return result
+
+    engine = _engine(
+        root,
+        client_factory=MissingTurnEffortClient,
+        config=bridge.CodexAppServerConfig(reasoning_effort="high"),
+    )
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert "turn effort did not match" in receipt.output
+    client = FakeClient.instances[-1]
+    assert client.requests[2][1]["effort"] == "high"
+
+
+def test_unconfigured_effort_uses_profile_default_without_claiming_selected_effort(tmp_path):
+    root = _root(tmp_path)
+    FakeClient.messages = _completed_messages()
+    engine = _engine(root)
+
+    receipt = engine.execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.COMPLETED
+    client = FakeClient.instances[-1]
+    assert "config" not in client.requests[1][1]
+    assert "effort" not in client.requests[2][1]
+    assert not any(reference.startswith("codex-reasoning-effort:") for reference in receipt.evidence_refs)
 
 
 @pytest.mark.parametrize(
@@ -923,7 +1022,7 @@ def test_request_boundary_rejects_wrong_execution_identity(tmp_path, request_kwa
     assert message in receipt.output
     assert FakeClient.instances == []
     assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
-    assert "codex-effects:pre-execution-snapshot-no-process-started" in receipt.evidence_refs
+    assert "codex-effects:pre-execution-snapshot-no-codex-app-server-process-started" in receipt.evidence_refs
 
 
 @pytest.mark.parametrize(
@@ -997,7 +1096,7 @@ def test_pre_execution_snapshot_failure_does_not_claim_a_snapshot_was_captured(t
 
     assert receipt.status is SpecialistExecutionStatus.FAILED
     assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
-    assert "codex-effects:no-host-process-started" in receipt.evidence_refs
+    assert "codex-effects:no-codex-app-server-process-started" in receipt.evidence_refs
     assert "pre-run snapshot unavailable" in receipt.output
     assert "snapshot captured" not in receipt.output
     assert FakeClient.instances == []
@@ -1032,12 +1131,75 @@ def test_repository_snapshot_includes_ignored_file_content(tmp_path):
 
     assert before[:3] == after[:3]
     assert before[3] != after[3]
-    assert json.loads(after[3]) == [
-        {
-            "fingerprint": f"file:{sha256(b'first ignored content').hexdigest()}",
-            "path": "ignored.bin",
-        }
-    ]
+    entries = json.loads(after[3])
+    assert entries[0]["fingerprint"].startswith(
+        f"file:{sha256(b'first ignored content').hexdigest()}:mode:"
+    )
+    assert entries[0]["path"] == "ignored.bin"
+
+
+def test_repository_snapshot_detects_ignored_file_mode_only_change(tmp_path):
+    root = tmp_path / "ignored-mode-repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Codex test")
+    _git(root, "config", "user.email", "codex-test@example.invalid")
+    (root / ".gitignore").write_text("ignored.bin\n", encoding="utf-8")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-q", "-m", "baseline")
+    ignored = root / "ignored.bin"
+    ignored.write_bytes(b"same content")
+    before = bridge._repo_snapshot(root)
+
+    os.chmod(ignored, stat.S_IREAD)
+    after = bridge._repo_snapshot(root)
+
+    if before[3] == after[3]:
+        pytest.skip("filesystem did not expose the permission-only change")
+    assert before[:3] == after[:3]
+    assert bridge._changed_paths_from_inventory(before[3], after[3]) == ("ignored.bin",)
+
+
+def test_repository_snapshot_detects_git_config_metadata_change(tmp_path):
+    root = tmp_path / "git-metadata-repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Codex test")
+    _git(root, "config", "user.email", "codex-test@example.invalid")
+    (root / "README.md").write_text("baseline\n", encoding="utf-8")
+    _git(root, "add", "README.md")
+    _git(root, "commit", "-q", "-m", "baseline")
+    before = bridge._repo_snapshot(root)
+
+    _git(root, "config", "codex.test-side-effect", "changed")
+    after = bridge._repo_snapshot(root)
+
+    assert before[:4] == after[:4]
+    assert before[4] != after[4]
+    changed_paths = bridge._changed_paths_from_inventory(
+        before[4], after[4], path_prefix="git-metadata"
+    )
+    assert changed_paths is not None
+    assert "git-metadata:config" in changed_paths
+
+
+def test_repository_snapshot_detects_empty_ignored_directory(tmp_path):
+    root = tmp_path / "ignored-directory-repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Codex test")
+    _git(root, "config", "user.email", "codex-test@example.invalid")
+    (root / ".gitignore").write_text("ignored-empty/\n", encoding="utf-8")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-q", "-m", "baseline")
+    before = bridge._repo_snapshot(root)
+
+    (root / "ignored-empty").mkdir()
+    after = bridge._repo_snapshot(root)
+
+    assert before[:5] == after[:5]
+    assert before[5] != after[5]
+    assert bridge._changed_paths_from_inventory(before[5], after[5]) == ("ignored-empty",)
 
 
 def test_ignored_snapshot_fingerprints_symlink_target_without_following_it(tmp_path):
@@ -1055,9 +1217,9 @@ def test_ignored_snapshot_fingerprints_symlink_target_without_following_it(tmp_p
     fingerprint, size = bridge._ignored_file_fingerprint(candidate)
 
     target = os.fsencode(os.readlink(link))
-    assert fingerprint == f"link:{sha256(target).hexdigest()}"
+    assert fingerprint.startswith(f"link:{sha256(target).hexdigest()}:mode:")
     assert size == len(target)
-    assert fingerprint != f"file:{sha256(external.read_bytes()).hexdigest()}"
+    assert not fingerprint.startswith(f"file:{sha256(external.read_bytes()).hexdigest()}")
 
 
 def test_ignored_snapshot_rejects_junction_like_parent(tmp_path, monkeypatch):
@@ -1158,6 +1320,37 @@ def test_ignored_file_change_is_reported_in_failure_receipt(tmp_path):
     assert receipt.reason_code == "HOST_EXECUTION_FAILED_REPOSITORY_CHANGES_OBSERVED"
     assert "primary-host-failure" in receipt.output
     assert "cache/ignored.bin" in receipt.output
+
+
+@pytest.mark.parametrize(
+    ("before_kwargs", "after_kwargs", "expected_path"),
+    [
+        (
+            {"metadata": ({"path": "config", "fingerprint": "file:old"},)},
+            {"metadata": ({"path": "config", "fingerprint": "file:new"},)},
+            "git-metadata:config",
+        ),
+        (
+            {"directories": ({"path": "ignored-empty", "fingerprint": "mode:755"},)},
+            {"directories": ({"path": "ignored-empty", "fingerprint": "mode:700"},)},
+            "ignored-empty",
+        ),
+    ],
+)
+def test_git_metadata_and_directory_changes_are_reported_in_scoped_receipts(
+    tmp_path, before_kwargs, after_kwargs, expected_path
+):
+    root = _root(tmp_path)
+    states = iter([_snapshot(**before_kwargs), _snapshot(**after_kwargs)])
+    FakeClient.messages = [{"_protocol_error": "primary-host-failure"}]
+
+    receipt = _engine(root, snapshot_factory=lambda root: next(states)).execute(_request(root))
+
+    assert receipt.status is SpecialistExecutionStatus.FAILED
+    assert receipt.side_effect_class is SpecialistSideEffectClass.FILE_MUTATION
+    assert receipt.changed_paths == (expected_path,)
+    assert expected_path in receipt.output
+    assert "repository effects: NONE" not in receipt.output
 
 
 def test_post_execution_snapshot_failure_reports_unknown_effects(tmp_path):
@@ -1354,7 +1547,7 @@ def test_incomplete_or_unrecognized_output_never_completes(tmp_path, output):
     receipt = _engine(root).execute(_request(root))
 
     assert receipt.status is SpecialistExecutionStatus.FAILED
-    assert receipt.side_effect_class is SpecialistSideEffectClass.NONE
+    assert receipt.side_effect_class is SpecialistSideEffectClass.READ_ONLY
 
 
 def test_unrecognized_host_item_fails_closed(tmp_path):

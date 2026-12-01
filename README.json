@@ -94,8 +94,8 @@
       "authority_note": "Phase registration is not a lifecycle whitelist or assurance bypass; AQ15+ and inventory expansion require fresh human governance authority."
     },
     "host_native_scribe_execution_candidate": {
-      "status": "OFFLINE_VALIDATED_LIVE_PROOF_PENDING",
-      "purpose": "Explicit opt-in read-only Scribe execution through the Codex App Server; the default MCP entry point remains route-only.",
+      "status": "UNSUPPORTED_READ_SCOPE_OPT_IN_BLOCKED",
+      "purpose": "Host-native Scribe execution is blocked until repository-only reads can be enforced; the default MCP entry point remains route-only.",
       "default_route_only_entrypoint": "scripts/mcp_server.py",
       "opt_in_entrypoint": "scripts/mcp_server_host_native.py",
       "allowlist": [
@@ -109,6 +109,20 @@
         "network_access": false,
         "effective_mcp_servers": "empty"
       },
+      "read_scope_decision": {
+        "installed_cli": "0.172.0",
+        "read_only_supported_fields": ["networkAccess"],
+        "restricted_read_roots": "UNSUPPORTED",
+        "host_native_start": "BLOCKED_BEFORE_TRANSPORT_OR_APP_SERVER"
+      },
+      "effect_evidence_scope": [
+        "HEAD and tree identity",
+        "Git worktree status",
+        "selected local Git metadata",
+        "ignored file content and metadata",
+        "repository directory inventory"
+      ],
+      "external_host_effects_claimed": false,
       "machine_sources": [
         "internal/kaos_host_native_mcp.py",
         "internal/codex_app_server_bridge.py",
@@ -117,8 +131,8 @@
       "human_sources": [
         "docs/architecture/README.md"
       ],
-      "functional_proof": "LIVE_SCRIBE_RECEIPT_NOT_YET_VERIFIED",
-      "activation": "REQUIRES_OWNER_APPROVAL"
+      "functional_proof": "UNSUPPORTED_READ_SCOPE_FAIL_CLOSED",
+      "activation": "BLOCKED_UNTIL_READ_SCOPE_ENFORCEMENT_AND_OWNER_APPROVAL"
     },
     "specialist_orchestration": {
       "status": "IMPLEMENTED",

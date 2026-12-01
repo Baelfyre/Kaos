@@ -68,6 +68,8 @@ _OUTPUT_SCHEMA = {
 _MAX_IGNORED_SNAPSHOT_FILES = 10_000
 _MAX_IGNORED_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
 _MAX_IGNORED_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024
+_MAX_GIT_METADATA_FILE_BYTES = 4 * 1024 * 1024
+_MAX_REPOSITORY_SNAPSHOT_DIRECTORIES = 20_000
 _MAX_SPECIALIST_SOURCE_BYTES = 1024 * 1024
 _MAX_APP_SERVER_STDERR_BYTES = 16 * 1024
 _APP_SERVER_STDERR_READ_BYTES = 4096
@@ -83,6 +85,14 @@ _RPC_WAIT_POLL_SECONDS = 0.05
 _CODEX_VERSION_PATTERN = re.compile(
     r"codex-cli [0-9]+\.[0-9]+\.[0-9]+\Z",
     re.ASCII,
+)
+# Codex CLI 0.172.0's installed App Server schema has no readable-root field
+# for a readOnly sandbox. Do not infer isolation from cwd, prompts, or network
+# denial; until the host can enforce roots, host-native execution stays blocked.
+CODEX_READ_ROOT_ISOLATION_SUPPORTED = False
+CODEX_READ_ROOT_ISOLATION_ERROR = (
+    "repository-only read isolation is unsupported by Codex CLI 0.172.0; "
+    "refusing host-native Scribe execution before App Server start"
 )
 _CODEX_CHILD_ENV_ALLOWLIST = frozenset(
     {
@@ -196,29 +206,43 @@ class _RepositoryEffectEvidence:
 
     def record_after_snapshot(
         self,
-        before: tuple[str, str, str, str],
+        before: tuple[str, str, str, str, str, str],
         after: object,
     ) -> bool:
         if (
             not isinstance(after, tuple)
-            or len(after) != 4
+            or len(after) != 6
             or not all(isinstance(value, str) for value in after)
         ):
             self.mark_unverified("post-execution repository snapshot was malformed")
             return False
         if after == before:
-            self.side_effect_class = SpecialistSideEffectClass.NONE
+            self.side_effect_class = SpecialistSideEffectClass.READ_ONLY
             self.changed_paths = ()
             self.verification_state = "UNCHANGED"
             return True
 
         self.observed_changes = True
         status_paths = _changed_paths_from_status(after[2])
-        ignored_paths = _changed_paths_from_ignored_inventory(before[3], after[3])
+        ignored_paths = _changed_paths_from_inventory(before[3], after[3])
+        metadata_paths = _changed_paths_from_inventory(
+            before[4], after[4], path_prefix="git-metadata"
+        )
+        directory_paths = _changed_paths_from_inventory(before[5], after[5])
         changed_paths = (
             None
-            if status_paths is None or ignored_paths is None
-            else tuple(sorted(set(status_paths) | set(ignored_paths)))
+            if any(
+                paths is None
+                for paths in (status_paths, ignored_paths, metadata_paths, directory_paths)
+            )
+            else tuple(
+                sorted(
+                    set(status_paths or ())
+                    | set(ignored_paths or ())
+                    | set(metadata_paths or ())
+                    | set(directory_paths or ())
+                )
+            )
         )
         if changed_paths:
             self.side_effect_class = SpecialistSideEffectClass.FILE_MUTATION
@@ -254,11 +278,14 @@ class _RepositoryEffectEvidence:
 
     def evidence_refs(self) -> tuple[str, ...]:
         if self.verification_state == "NOT_STARTED":
-            return ("codex-effects:no-host-process-started",)
+            return ("codex-effects:no-codex-app-server-process-started",)
         if self.verification_state == "PRE_EXECUTION":
-            return ("codex-effects:pre-execution-snapshot-no-process-started",)
+            return ("codex-effects:pre-execution-snapshot-no-codex-app-server-process-started",)
         if self.verification_state == "UNCHANGED":
-            return ("codex-effects:before-after-repository-snapshot-unchanged",)
+            return (
+                "codex-effects:head-tree-status-ignored-files-directories-git-metadata-unchanged",
+                "codex-effects:external-host-effects-not-measured",
+            )
         if self.verification_state == "UNKNOWN":
             refs = ["codex-effects:unknown"]
             if self.observed_changes:
@@ -273,11 +300,17 @@ class _RepositoryEffectEvidence:
     def failure_output(self, output: str) -> str:
         details = [output]
         if self.verification_state == "NOT_STARTED":
-            details.append("repository effects: NONE; no host process started")
+            details.append("repository effects: NONE observed; no Codex App Server process started")
         elif self.verification_state == "PRE_EXECUTION":
-            details.append("repository effects: NONE; pre-execution snapshot captured and no process started")
+            details.append(
+                "repository effects: NONE observed; pre-execution repository snapshot captured; "
+                "no Codex App Server process started"
+            )
         elif self.verification_state == "UNCHANGED":
-            details.append("repository effects: NONE; before/after snapshots match")
+            details.append(
+                "recorded repository scope unchanged (HEAD/tree/status, selected Git metadata, "
+                "ignored file content/mode, and directory inventory); external host effects were not measured"
+            )
         elif self.verification_state == "CHANGES_OBSERVED":
             details.append("repository changes observed")
         else:
@@ -293,6 +326,31 @@ class _RepositoryEffectEvidence:
 
 def _append_detail(current: str | None, detail: str) -> str:
     return f"{current}; {detail}" if current else detail
+
+
+def _thread_start_reasoning_config(reasoning_effort: str | None) -> dict[str, str] | None:
+    if reasoning_effort is None:
+        return None
+    return {"model_reasoning_effort": reasoning_effort}
+
+
+def _attest_reasoning_effort(
+    reported_effort: object,
+    requested_effort: str | None,
+    *,
+    stage: str,
+) -> None:
+    if requested_effort is None or reported_effort == requested_effort:
+        return
+    if stage == "thread/start":
+        raise CodexAppServerError(
+            "Codex App Server did not confirm the requested reasoning effort"
+        )
+    if stage == "turn/start":
+        raise CodexAppServerError(
+            "Codex App Server turn effort did not match the requested effort"
+        )
+    raise ValueError("reasoning effort attestation stage is unsupported")
 
 
 @dataclass(frozen=True, slots=True)
@@ -658,6 +716,39 @@ def _file_object_identity(info: os.stat_result) -> tuple[int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_mode, info.st_size
 
 
+def _filesystem_metadata_identity(info: os.stat_result) -> tuple[int, int, int, int, int, int]:
+    return (
+        info.st_dev,
+        info.st_ino,
+        stat.S_IMODE(info.st_mode),
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def _filesystem_open_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    """Identify the same open object without Windows fstat creation-time ambiguity."""
+    # On Windows, fstat can report st_ctime_ns as mtime_ns while lstat
+    # reports creation time for the same file. Before/after lstat checks
+    # retain ctime verification; the opened-handle check must omit it.
+    return (
+        info.st_dev,
+        info.st_ino,
+        stat.S_IMODE(info.st_mode),
+        info.st_size,
+        info.st_mtime_ns,
+    )
+
+
+def _filesystem_metadata_fingerprint(info: os.stat_result) -> str:
+    return (
+        f"mode:{stat.S_IMODE(info.st_mode):o}:size:{info.st_size}:"
+        f"mtime_ns:{info.st_mtime_ns}:ctime_ns:{info.st_ctime_ns}:"
+        f"device:{info.st_dev}:inode:{info.st_ino}"
+    )
+
+
 def _read_verified_regular_file(path: Path) -> bytes:
     try:
         before = path.lstat()
@@ -724,9 +815,12 @@ def _ignored_file_fingerprint(path: Path) -> tuple[str, int]:
     if is_junction or stat.S_ISLNK(before.st_mode):
         target = os.fsencode(os.readlink(path))
         after = path.lstat()
-        if _file_object_identity(before) != _file_object_identity(after):
+        if _filesystem_metadata_identity(before) != _filesystem_metadata_identity(after):
             raise CodexAppServerError("ignored link changed while its snapshot was being captured")
-        return f"link:{sha256(target).hexdigest()}", len(target)
+        return (
+            f"link:{sha256(target).hexdigest()}:{_filesystem_metadata_fingerprint(before)}",
+            len(target),
+        )
     if not stat.S_ISREG(before.st_mode):
         raise CodexAppServerError("ignored-file snapshot found an unsupported filesystem entry")
     if before.st_size > _MAX_IGNORED_SNAPSHOT_FILE_BYTES:
@@ -736,7 +830,7 @@ def _ignored_file_fingerprint(path: Path) -> tuple[str, int]:
     total = 0
     with path.open("rb") as source:
         opened = os.fstat(source.fileno())
-        if _file_object_identity(before) != _file_object_identity(opened):
+        if _filesystem_open_identity(before) != _filesystem_open_identity(opened):
             raise CodexAppServerError("ignored file changed while its snapshot was being captured")
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             total += len(chunk)
@@ -744,9 +838,12 @@ def _ignored_file_fingerprint(path: Path) -> tuple[str, int]:
                 raise CodexAppServerError("ignored-file snapshot exceeded its per-file size limit")
             digest.update(chunk)
     after = path.lstat()
-    if _file_object_identity(before) != _file_object_identity(after) or total != before.st_size:
+    if (
+        _filesystem_metadata_identity(before) != _filesystem_metadata_identity(after)
+        or total != before.st_size
+    ):
         raise CodexAppServerError("ignored file changed while its snapshot was being captured")
-    return f"file:{digest.hexdigest()}", total
+    return f"file:{digest.hexdigest()}:{_filesystem_metadata_fingerprint(before)}", total
 
 
 def _ignored_file_snapshot(root: Path) -> str:
@@ -774,23 +871,131 @@ def _ignored_file_snapshot(root: Path) -> str:
     return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def _repo_snapshot(root: Path) -> tuple[str, str, str, str]:
+def _git_metadata_entry_fingerprint(path: Path) -> str:
+    try:
+        before = path.lstat()
+    except FileNotFoundError:
+        return "missing"
+    is_junction = getattr(os.path, "isjunction", lambda value: False)(str(path))
+    if is_junction or stat.S_ISLNK(before.st_mode):
+        target = os.fsencode(os.readlink(path))
+        after = path.lstat()
+        if _filesystem_metadata_identity(before) != _filesystem_metadata_identity(after):
+            raise CodexAppServerError("Git metadata link changed while its snapshot was being captured")
+        return f"link:{sha256(target).hexdigest()}:{_filesystem_metadata_fingerprint(before)}"
+    if stat.S_ISDIR(before.st_mode):
+        return f"directory:{_filesystem_metadata_fingerprint(before)}"
+    if not stat.S_ISREG(before.st_mode):
+        raise CodexAppServerError("Git metadata snapshot found an unsupported filesystem entry")
+    if before.st_size > _MAX_GIT_METADATA_FILE_BYTES:
+        raise CodexAppServerError("Git metadata snapshot exceeded its per-file size limit")
+
+    digest = sha256()
+    total = 0
+    with path.open("rb") as source:
+        opened = os.fstat(source.fileno())
+        if _filesystem_open_identity(before) != _filesystem_open_identity(opened):
+            raise CodexAppServerError("Git metadata changed while its snapshot was being captured")
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            total += len(chunk)
+            if total > _MAX_GIT_METADATA_FILE_BYTES:
+                raise CodexAppServerError("Git metadata snapshot exceeded its per-file size limit")
+            digest.update(chunk)
+    after = path.lstat()
+    if (
+        _filesystem_metadata_identity(before) != _filesystem_metadata_identity(after)
+        or total != before.st_size
+    ):
+        raise CodexAppServerError("Git metadata changed while its snapshot was being captured")
+    return f"file:{digest.hexdigest()}:{_filesystem_metadata_fingerprint(before)}"
+
+
+def _git_metadata_snapshot(root: Path) -> str:
+    entries = [
+        {"path": ".git", "fingerprint": _git_metadata_entry_fingerprint(root / ".git")}
+    ]
+    for name in ("config", "config.worktree", "info/exclude"):
+        raw_path = _run_git_text(root, "rev-parse", "--git-path", name)
+        if not raw_path:
+            raise CodexAppServerError("Git metadata path was unavailable")
+        path = Path(raw_path)
+        if not path.is_absolute():
+            path = root / path
+        entries.append(
+            {"path": name, "fingerprint": _git_metadata_entry_fingerprint(path)}
+        )
+    return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _directory_snapshot(root: Path) -> str:
+    pending: list[tuple[Path, str]] = [(root, ".")]
+    entries: list[dict[str, str]] = []
+    while pending:
+        directory, relative = pending.pop()
+        try:
+            before = directory.lstat()
+            if (
+                not stat.S_ISDIR(before.st_mode)
+                or stat.S_ISLNK(before.st_mode)
+                or getattr(os.path, "isjunction", lambda value: False)(str(directory))
+            ):
+                raise CodexAppServerError("repository directory snapshot cannot traverse a link")
+            with os.scandir(directory) as iterator:
+                children = sorted(iterator, key=lambda child: child.name)
+            after = directory.lstat()
+        except OSError as exc:
+            raise CodexAppServerError("repository directory snapshot failed") from exc
+        if _filesystem_metadata_identity(before) != _filesystem_metadata_identity(after):
+            raise CodexAppServerError("repository directories changed while their snapshot was being captured")
+
+        if relative != ".":
+            entries.append(
+                {"path": relative, "fingerprint": _filesystem_metadata_fingerprint(before)}
+            )
+        if len(entries) > _MAX_REPOSITORY_SNAPSHOT_DIRECTORIES:
+            raise CodexAppServerError("repository directory snapshot exceeded its entry-count limit")
+
+        for child in children:
+            if relative == "." and child.name.casefold() == ".git":
+                continue
+            try:
+                is_junction = getattr(os.path, "isjunction", lambda value: False)(child.path)
+                if is_junction or child.is_symlink() or not child.is_dir(follow_symlinks=False):
+                    continue
+            except OSError as exc:
+                raise CodexAppServerError("repository directory entry could not be verified") from exc
+            child_relative = child.name if relative == "." else f"{relative}/{child.name}"
+            pending.append((Path(child.path), child_relative))
+            if len(entries) + len(pending) > _MAX_REPOSITORY_SNAPSHOT_DIRECTORIES:
+                raise CodexAppServerError("repository directory snapshot exceeded its entry-count limit")
+
+    entries.sort(key=lambda entry: entry["path"])
+    return json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _repo_snapshot(root: Path) -> tuple[str, str, str, str, str, str]:
     head_before = _run_git_text(root, "rev-parse", "--verify", "HEAD^{commit}")
     tree_before = _run_git_text(root, "rev-parse", "--verify", "HEAD^{tree}")
     status_before = _git_status_snapshot(root)
     ignored_before = _ignored_file_snapshot(root)
+    metadata_before = _git_metadata_snapshot(root)
+    directories_before = _directory_snapshot(root)
     status_after = _git_status_snapshot(root)
     ignored_after = _ignored_file_snapshot(root)
+    metadata_after = _git_metadata_snapshot(root)
+    directories_after = _directory_snapshot(root)
     tree_after = _run_git_text(root, "rev-parse", "--verify", "HEAD^{tree}")
     head_after = _run_git_text(root, "rev-parse", "--verify", "HEAD^{commit}")
-    if (head_before, tree_before, status_before, ignored_before) != (
+    if (head_before, tree_before, status_before, ignored_before, metadata_before, directories_before) != (
         head_after,
         tree_after,
         status_after,
         ignored_after,
+        metadata_after,
+        directories_after,
     ):
         raise CodexAppServerError("repository state changed while its snapshot was being captured")
-    return head_after, tree_after, status_after, ignored_after
+    return head_after, tree_after, status_after, ignored_after, metadata_after, directories_after
 
 
 def _changed_paths_from_status(status: str) -> tuple[str, ...] | None:
@@ -817,7 +1022,12 @@ def _changed_paths_from_status(status: str) -> tuple[str, ...] | None:
     return tuple(sorted(set(paths)))
 
 
-def _changed_paths_from_ignored_inventory(before: str, after: str) -> tuple[str, ...] | None:
+def _changed_paths_from_inventory(
+    before: str,
+    after: str,
+    *,
+    path_prefix: str | None = None,
+) -> tuple[str, ...] | None:
     try:
         before_entries = json.loads(before)
         after_entries = json.loads(after)
@@ -843,13 +1053,16 @@ def _changed_paths_from_ignored_inventory(before: str, after: str) -> tuple[str,
     after_by_path = by_path(after_entries)
     if before_by_path is None or after_by_path is None:
         return None
-    return tuple(
+    paths = tuple(
         sorted(
             path
             for path in before_by_path.keys() | after_by_path.keys()
             if before_by_path.get(path) != after_by_path.get(path)
         )
     )
+    if path_prefix is None:
+        return paths
+    return tuple(f"{path_prefix}:{path}" for path in paths)
 
 
 def discover_codex() -> CodexLauncher:
@@ -1334,7 +1547,7 @@ class _JsonlAppServer:
 
 ClientFactory = Callable[[list[str], Path], Any]
 LauncherFactory = Callable[[], CodexLauncher]
-SnapshotFactory = Callable[[Path], tuple[str, str, str, str]]
+SnapshotFactory = Callable[[Path], tuple[str, str, str, str, str, str]]
 CommandRunner = Callable[..., str]
 
 
@@ -1457,6 +1670,17 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
         host_execution_id = f"codex-app-server.{request.request_digest[:16]}"
         effects = _RepositoryEffectEvidence()
         effects.mark_no_process_started()
+        if not CODEX_READ_ROOT_ISOLATION_SUPPORTED:
+            receipt = self._failure_receipt(
+                request,
+                status=SpecialistExecutionStatus.FAILED,
+                reason_code="HOST_READ_SCOPE_UNSUPPORTED",
+                output=CODEX_READ_ROOT_ISOLATION_ERROR,
+                host_execution_id=host_execution_id,
+                effects=effects,
+            )
+            self._last_receipt = receipt
+            return receipt
         try:
             receipt = self._execute(request, host_execution_id=host_execution_id, effects=effects)
         except TimeoutError as exc:
@@ -1511,7 +1735,7 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
         effects: _RepositoryEffectEvidence,
     ) -> SpecialistExecutionReceipt:
         before = self._snapshot_factory(self._root)
-        if not isinstance(before, tuple) or len(before) != 4 or not all(isinstance(item, str) for item in before):
+        if not isinstance(before, tuple) or len(before) != 6 or not all(isinstance(item, str) for item in before):
             raise CodexAppServerError("pre-execution repository snapshot was malformed")
         effects.mark_pre_execution_snapshot()
         if self._config.require_clean_worktree and before[2].strip() not in {"", "[]"}:
@@ -1596,32 +1820,30 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
                 timeout=20,
             )
             client.notify("initialized", {})
-            thread = client.request(
-                "thread/start",
-                {
-                    "model": self._config.model,
-                    "cwd": str(self._root),
-                    "approvalPolicy": "never",
-                    "sandbox": "read-only",
-                    "ephemeral": True,
-                    "serviceName": "orchestra_specialist_host_bridge",
-                    "developerInstructions": self._developer_instructions(request, skill_text),
-                },
-                timeout=30,
-            )
+            thread_params: dict[str, Any] = {
+                "model": self._config.model,
+                "cwd": str(self._root),
+                "approvalPolicy": "never",
+                "sandbox": "read-only",
+                "ephemeral": True,
+                "serviceName": "orchestra_specialist_host_bridge",
+                "developerInstructions": self._developer_instructions(request, skill_text),
+            }
+            thread_effort_config = _thread_start_reasoning_config(self._config.reasoning_effort)
+            if thread_effort_config is not None:
+                thread_params["config"] = thread_effort_config
+            thread = client.request("thread/start", thread_params, timeout=30)
             reported_model = thread.get("model")
             if reported_model != self._config.model:
                 raise CodexAppServerError(
                     "Codex App Server did not confirm the requested model selection"
                 )
             reported_effort = thread.get("reasoningEffort")
-            if (
-                self._config.reasoning_effort is not None
-                and reported_effort != self._config.reasoning_effort
-            ):
-                raise CodexAppServerError(
-                    "Codex App Server did not confirm the requested reasoning effort"
-                )
+            _attest_reasoning_effort(
+                reported_effort,
+                self._config.reasoning_effort,
+                stage="thread/start",
+            )
             if thread.get("approvalPolicy") != "never":
                 raise CodexAppServerError(
                     "Codex App Server did not confirm the never-approval policy"
@@ -1659,12 +1881,11 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             if reported_turn_model is not None and reported_turn_model != self._config.model:
                 raise CodexAppServerError("Codex App Server turn model did not match the requested model")
             reported_turn_effort = turn_obj.get("effort", turn_obj.get("reasoningEffort"))
-            if (
-                self._config.reasoning_effort is not None
-                and reported_turn_effort is not None
-                and reported_turn_effort != self._config.reasoning_effort
-            ):
-                raise CodexAppServerError("Codex App Server turn effort did not match the requested effort")
+            _attest_reasoning_effort(
+                reported_turn_effort,
+                self._config.reasoning_effort,
+                stage="turn/start",
+            )
             turn_id = str(turn_obj["id"])
 
             output, item_types = self._wait_for_turn(
@@ -1738,7 +1959,8 @@ class CodexAppServerExecutionEngine(ISpecialistExecutionEngine):
             output=normalized,
             host_execution_id=host_execution_id,
             evidence_refs=(
-                "codex-effects:before-after-repository-snapshot-unchanged",
+                "codex-effects:head-tree-status-ignored-files-directories-git-metadata-unchanged",
+                "codex-effects:external-host-effects-not-measured",
                 f"codex-model:{self._config.model}",
                 *(
                     (f"codex-reasoning-effort:{self._config.reasoning_effort}",)

@@ -9,7 +9,12 @@ import os
 from pathlib import Path
 import stat
 
-from internal.codex_app_server_bridge import CodexAppServerConfig, CodexAppServerExecutionEngine
+from internal.codex_app_server_bridge import (
+    CODEX_READ_ROOT_ISOLATION_ERROR,
+    CODEX_READ_ROOT_ISOLATION_SUPPORTED,
+    CodexAppServerConfig,
+    CodexAppServerExecutionEngine,
+)
 from orchestra_runtime.mcp_specialist_execution import build_mcp_stdio_transport_with_specialist_execution
 from orchestra_runtime.mcp_transport import McpToolTransport
 from orchestra_runtime.specialist_execution import SpecialistExecutionMode
@@ -113,6 +118,8 @@ def build_host_native_mcp_transport(
 
     if not isinstance(config, HostNativeMcpConfig):
         raise TypeError("host-native config must come from explicit operator configuration")
+    if not CODEX_READ_ROOT_ISOLATION_SUPPORTED:
+        raise ValueError(CODEX_READ_ROOT_ISOLATION_ERROR)
     root = Path(repo_root).resolve()
     engine_config = CodexAppServerConfig(
         model=config.model,

@@ -1,8 +1,8 @@
 ## Unreleased: Opt-in read-only Scribe host-native recovery candidate
 
-- Add a separately opted-in Codex App Server-backed MCP entry point restricted to `scribe/review-docs`; preserve the existing default route-only MCP entry point and the separate Conductor/authority boundaries.
-- Add fail-closed model/effort and sandbox verification, empty inherited-MCP inventory checking, bounded host transport diagnostics, filtered child environments, and repository side-effect evidence. These are offline-qualified implementation controls, not proof of successful live model execution.
-- Register the candidate in the machine README index and architecture documentation, and extend malformed/duplicate allowlist regression coverage. The actual live Scribe analysis and bound execution receipt remain unverified; do not merge, globally activate, or call this route production-ready without the applicable qualification and owner approvals.
+- Keep the default MCP entry point route-only and block the opt-in host-native transport because the installed Codex CLI 0.172.0 read-only sandbox schema cannot enforce repository-only reads.
+- Apply configured reasoning effort through the supported thread-start config before strict thread and turn attestation. Expand scoped repository evidence to selected Git metadata, ignored-file metadata, and directory inventory, and state explicitly that external host effects are not measured.
+- Add adversarial coverage for unsupported read scope, profile-effort mismatch, Git metadata changes, permission-only ignored-file changes, and empty ignored directories. No live Scribe analysis or bound execution receipt is established; do not merge, globally activate, or call this route production-ready without applicable qualification and owner approvals.
 
 ## Unreleased: Cloak responsive CSS sizing and consistency guidance
 
