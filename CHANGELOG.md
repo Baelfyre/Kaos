@@ -1,4 +1,6 @@
-## Unreleased: UTM change-impact and evidence pilot (independent of v1.12.1 publication)
+## v1.12.1 candidate: UTM change-impact and evidence pilot (opt-in; unpublished)
+
+- Document opt-in public GitHub CI metadata and retention boundaries, and carry forward previously selected Kontrolled Kaos branding rather than reopening generic ownership attestations.
 
 - Add optional source-only UTM change-impact planning, Quick/Standard/Extended depth, bounded project-native checks, revision-bound execution reports, and fail-closed untrusted browser/security observation ingestion.
 - Preserve the existing T0-T9 aggregator and specialist ownership. Local command evidence does not satisfy independent T9, and imported PASS observations are provisional.
