@@ -21,6 +21,8 @@ Kontrolled Kaos coordinates AI-assisted development across specialists for archi
 
 Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts and does not replace engineering judgment.
 
+**Development source:** package version `1.12.1` is a maintenance candidate. The latest independently published GitHub release remains `v1.12.0`; the source-version update alone is not publication. Experimental host-native Scribe remains disabled pending verified repository-only read isolation.
+
 ## Quick start
 
 Install through the [host installation guide](docs/setup/INSTALLATION.md). Then use the entry point documented for your host:

@@ -1,6 +1,6 @@
 # Releases
 
-The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.0](v1.12.0.md).
+The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.0](v1.12.0.md). The [v1.12.1 maintenance source candidate](../../releases/v1.12.1-maintenance-release-candidate.md) is not yet tagged or published.
 
 - [v1.12.0 published overview](v1.12.0.md): changes, maturity boundaries, and detailed references
 - [v1.12.0 GitHub Release](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0): official publication record

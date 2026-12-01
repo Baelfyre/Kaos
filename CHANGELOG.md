@@ -1,3 +1,11 @@
+## Unreleased: Kontrolled Kaos v1.12.1 maintenance source candidate (December 1, 2026)
+
+- Stage the source package version `1.12.1` after the published `v1.12.0` release. This source bump is **not** a GitHub tag, release, deployment, or installed-host update.
+- Include post-v1.12.0 publication-documentation alignment (PR #1014) and Cloak responsive CSS sizing and anti-slop guidance (PR #1015).
+- Include the merged PR #1016 host bridge transport hardening, strict model/effort attestation, bounded repository snapshots, and fail-closed confidentiality guard. Exact merge commit: `996cfe3300fd29713accfaaa63a247b3f630875d`.
+- Preserve the default route-only Kaos MCP entry point. Host-native Scribe remains **disabled** because the installed host has not demonstrated enforceable repository-only file reads. No live Scribe analysis or host-bound execution receipt is claimed.
+- Any v1.12.1 GitHub tag/publication or global installation requires separate release governance, attributable approvals, exact-head tests, and publication authorization. The latest published release remains `v1.12.0`.
+
 ## Unreleased: Opt-in read-only Scribe host-native recovery candidate
 
 - Keep the default MCP entry point route-only and block the opt-in host-native transport because the installed Codex CLI 0.172.0 read-only sandbox schema cannot enforce repository-only reads.

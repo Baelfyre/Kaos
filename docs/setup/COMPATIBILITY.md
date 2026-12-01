@@ -1,10 +1,8 @@
 # Compatibility
 
-The current public GitHub Release remains the historical Orchestra `v1.11.0: Adaptive Assurance and Governance Hardening`, published from lightweight tag `v1.11.0` at exact GitHub-verified signed release commit `72c2884a66bb0e0d0ff1e070e7cc1feccd968e35` with tree `e4072cff4de83efa1c1d2d495aa5c186a2469db4`. The release is non-draft, non-prerelease, immutable, and independently verified. The current product identity is Kontrolled Kaos; the package version remains `1.12.0` and no new release is implied.
+The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0), published November 14, 2026 at commit `e3a50245313dd3a80f1d4e25c5ead4ab429cd074`. The current source package is a **v1.12.1 maintenance candidate**, not a published v1.12.1 release. See [candidate scope](../releases/v1.12.1-maintenance-release-candidate.md).
 
-The `v1.11.0` tag resolves directly to the exact release commit. v1.11.0 adds governed adaptive-assurance and protected-governance hardening without changing the existing host-maturity classifications below.
-
-The v1.11.0 release keeps scaffold-only hosts scaffold-only, does not automatically refresh installed integrations, and does not infer or admit a provider/model identity for Copilot Auto mode.
+The candidate preserves existing host-maturity classifications and the default route-only MCP path. Its optional host-native Scribe bridge is **fail-closed and disabled** because repository-only read isolation has not been qualified. Neither the source bump nor CI tests establish a live Scribe execution receipt.
 
 Host capability, package/version parity, validation success, and release publication remain non-authorizing and do not grant runtime, provider-selection, deployment, or policy authority.
 
