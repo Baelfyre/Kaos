@@ -1,3 +1,9 @@
+## Unreleased: Opt-in read-only Scribe host-native recovery candidate
+
+- Keep the default MCP entry point route-only and block the opt-in host-native transport because the installed Codex CLI 0.172.0 read-only sandbox schema cannot enforce repository-only reads.
+- Apply configured reasoning effort through the supported thread-start config before strict thread and turn attestation. Expand scoped repository evidence to selected Git metadata, ignored-file metadata, and directory inventory, and state explicitly that external host effects are not measured.
+- Add adversarial coverage for unsupported read scope, profile-effort mismatch, Git metadata changes, permission-only ignored-file changes, and empty ignored directories. No live Scribe analysis or bound execution receipt is established; do not merge, globally activate, or call this route production-ready without applicable qualification and owner approvals.
+
 ## Unreleased: Cloak responsive CSS sizing and consistency guidance
 
 - Clarify when to choose CSS pixels, percentages, viewport units, `em`, `rem`, and Grid `fr` without imposing a universal unit rule. Add root-cause-first responsive containment review, design-token consistency, anti-clipping/overflow guidance, and scoped WCAG reflow/text-resize checks. Cloak remains advisory, Ponytail owns implementation, and Overseer owns readiness validation.

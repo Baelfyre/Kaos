@@ -83,6 +83,36 @@ For UAI integrations, host transport selection is separate from specialist and w
 - [Developer Portal](../developer/README.md)
 - [MCP stdio Transport](../developer/MCP_STDIO_TRANSPORT.md)
 
+### Optional host-native Scribe bridge (recovery candidate)
+
+The ordinary `scripts/mcp_server.py` entry point remains **route-only**. The separate
+`scripts/mcp_server_host_native.py --config <config.json>` entry point requires an
+explicit host opt-in, strict JSON configuration, and the sole permitted
+`scribe/review-docs` specialist-command pair. It is not a replacement for the
+default Conductor routing or authorization model.
+
+The installed Codex CLI 0.172.0 App Server schema exposes only `networkAccess`
+under a `readOnly` sandbox; it has no readable-root restriction. A repository
+working directory and disabled network do not isolate reads from files outside
+the repository. The host-native transport builder therefore fails closed before
+constructing the MCP transport or starting an App Server. The default route-only
+entry point remains available.
+
+The bridge still applies the selected reasoning effort through the supported
+`thread/start` `config.model_reasoning_effort` setting before attesting the
+returned thread effort, and it retains explicit `turn/start` effort and strict
+attestation. Repository effect evidence covers HEAD/tree/status, selected local
+Git metadata, ignored-file content and metadata, and directory inventory. A
+matching snapshot is reported only for those recorded scopes; external host
+effects are explicitly outside that evidence.
+
+**Status:** Host-native execution is blocked until the host can enforce a
+repository-only read scope. No live Scribe analysis or host-bound execution
+receipt has been established. Do not describe this optional route as production
+ready or activate it globally on the strength of offline tests or this
+documentation. Any future live qualification, merging, or activation requires
+the applicable owner gates.
+
 ## Representation architecture
 
 Orchestra uses different formats for different authority needs:

@@ -14,6 +14,35 @@ from orchestra_runtime.specialist_execution import SpecialistExecutionMode
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.parametrize(
+    ("pairs", "message"),
+    [
+        ((), "non-empty and unique"),
+        ((("scribe",),), "exact two-item pairs"),
+        ((("scribe", 1),), "must be strings"),
+        (((1, "review-docs"),), "must be strings"),
+        ((("scribe ", "review-docs"),), "surrounding whitespace"),
+        ((("scribe", "review-docs\n"),), "surrounding whitespace"),
+        ((("scribe", "review\x00docs"),), "unsafe control"),
+        ((("scribe", ""),), "must be non-empty"),
+        (
+            (("scribe", "review-docs"), ("SCRIBE", "REVIEW-DOCS")),
+            "non-empty and unique",
+        ),
+    ],
+)
+def test_host_native_allowlist_rejects_malformed_and_duplicate_pairs(
+    pairs: tuple[tuple[object, ...], ...], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        build_mcp_specialist_runtime_factory(
+            ROOT,
+            execution_engine_factory=lambda: object(),
+            execution_mode=SpecialistExecutionMode.HOST_NATIVE,
+            allowed_specialist_command_pairs=pairs,  # type: ignore[arg-type]
+        )
+
+
 def test_specialist_runtime_factory_rejects_empty_adapter() -> None:
     with pytest.raises(ValueError, match="backing_adapter"):
         build_mcp_specialist_runtime_factory(
@@ -63,6 +92,7 @@ def test_execution_mode_is_validated_at_factory_construction() -> None:
         ROOT,
         execution_engine_factory=lambda: object(),  # type: ignore[return-value]
         execution_mode=SpecialistExecutionMode.HOST_NATIVE,
+        allowed_specialist_command_pairs=(("scribe", "review-docs"),),
     )
     with pytest.raises(TypeError):
         factory()
