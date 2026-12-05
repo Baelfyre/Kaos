@@ -937,6 +937,62 @@ class CapabilityAwareExecutionTests(unittest.TestCase):
         self.assertTrue(did_refresh)
         self.assertEqual(updated, new_snapshot)
 
+    def test_19_g2_audit_remediation_hardening(self) -> None:
+        # Major 1: local_tests_sha=None with local_tests_passed=True fails closed.
+        missing_local_sha = evaluate_stage_gate(
+            stage=ExecutionStage.DRAFT_DELIVERY,
+            candidate_sha=SHA_A,
+            worktree_clean=True,
+            pre_push_security_passed=True,
+            local_tests_passed=True,
+            local_tests_sha=None,
+            non_force_push_authorized=True,
+        )
+        self.assertFalse(missing_local_sha.allowed)
+        self.assertIn("LOCAL_TESTS_EXACT_SHA", missing_local_sha.blocking_gates)
+
+        # Major 2: route_only_surface=True under requires_independent_review does not return SPECIALIST_EXECUTION.
+        pref_ev = ModelEvidence(
+            requested_model="gpt-6-luna",
+            requirement_kind=ModelRequirementKind.PREFERRED,
+            verification_status=ModelVerificationStatus.NOT_OBSERVABLE,
+        )
+        route_only_review = select_capability_aware_route(
+            accountable_role="cipher",
+            task_id="t19",
+            stage=ExecutionStage.QUALIFICATION,
+            preferred_availability=CapabilityAvailabilityState.VERIFIED_AVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            implementation_author="ponytail",
+            requires_independent_review=True,
+            route_only_surface=True,
+        )
+        self.assertEqual(route_only_review.status, ExecutionReceiptStatus.REVIEW_REQUIRED)
+        self.assertEqual(route_only_review.route_kind, RouteKind.MANUAL_OWNER_HANDOFF)
+
+        # Major 3: case-insensitive and schema-aligned PROHIBITED_EXCEPTION_ACTIONS.
+        for action in ("MERGE", "deployment", "global_plugin_update", "security_exception"):
+            exc = ScopedOwnerException("e-g2", "t19", "PROTECTED_ACTION", "owner", "scope", "2026-12-05T12:00:00Z", requested_action=action)
+            self.assertEqual(
+                exc.is_valid_for(task_id="t19", stage="PROTECTED_ACTION", evaluated_at="2026-12-05T10:00:00Z"),
+                (False, "OWNER_EXCEPTION_PROHIBITED_ACTION"),
+            )
+
+        # Minor 2: case-insensitive role/author self-approval check.
+        case_self_review = select_capability_aware_route(
+            accountable_role="Cipher",
+            task_id="t19",
+            stage=ExecutionStage.QUALIFICATION,
+            preferred_availability=CapabilityAvailabilityState.VERIFIED_AVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            implementation_author="cipher",
+            requires_independent_review=True,
+        )
+        self.assertEqual(case_self_review.status, ExecutionReceiptStatus.REVIEW_REQUIRED)
+        self.assertEqual(case_self_review.fallback_reason, "SELF_APPROVAL_PROHIBITED")
+
 
 if __name__ == "__main__":
     unittest.main()

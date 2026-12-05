@@ -340,6 +340,16 @@ class McpToolTransport:
                 },
             )
         except RuntimeContractError as exc:
+            meta = self._response_meta()
+            meta[MCP_EXECUTION_RECEIPT_META_KEY] = {
+                "schema_version": "orchestra.mcp-execution-receipt.v1",
+                "route_kind": RouteKind.BLOCKED.value,
+                "receipt_status": ExecutionReceiptStatus.BLOCKED_POLICY.value,
+                "substantive_execution": False,
+                "independent_review_completed": False,
+                "governance_clearance": False,
+                "governance_status": exc.reason_code,
+            }
             return {
                 "resultType": "complete",
                 "content": [
@@ -349,7 +359,7 @@ class McpToolTransport:
                     }
                 ],
                 "isError": True,
-                "_meta": self._response_meta(),
+                "_meta": meta,
             }
         return self._tool_result(result, executor)
 

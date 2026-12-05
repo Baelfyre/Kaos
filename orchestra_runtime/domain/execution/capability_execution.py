@@ -27,8 +27,11 @@ PROHIBITED_EXCEPTION_ACTIONS = frozenset(
         "merge",
         "release",
         "deploy",
+        "deployment",
         "global_install",
+        "global_plugin_update",
         "security_bypass",
+        "security_exception",
         "self_approval",
         "scope_expansion",
     }
@@ -278,7 +281,7 @@ class ScopedOwnerException:
     def is_valid_for(self, *, task_id: str, stage: str, evaluated_at: str) -> tuple[bool, str]:
         if self.revoked:
             return False, "OWNER_EXCEPTION_REVOKED"
-        if self.requested_action in PROHIBITED_EXCEPTION_ACTIONS:
+        if self.requested_action.lower() in PROHIBITED_EXCEPTION_ACTIONS:
             return False, "OWNER_EXCEPTION_PROHIBITED_ACTION"
         if self.task_id != task_id or self.stage != stage:
             return False, "OWNER_EXCEPTION_SCOPE_MISMATCH"

@@ -92,3 +92,25 @@ def test_blocked_and_failed_mcp_results_emit_blocked_or_failed_receipts() -> Non
     assert failed_receipt["route_kind"] == "BLOCKED"
     assert failed_receipt["receipt_status"] == "FAILED"
     assert failed_receipt["substantive_execution"] is False
+
+
+def test_runtime_contract_error_in_mcp_call_tool_emits_blocked_receipt() -> None:
+    from orchestra_runtime.errors import RuntimeContractError
+
+    transport = build_mcp_stdio_transport(ROOT, backing_adapter="codex")
+    real_executor, adapter = transport._runtime_factory()
+
+    class _FailingExecutor:
+        composition = real_executor.composition
+
+        def execute(self, adapter, prompt, metadata):
+            raise RuntimeContractError("blocked", "UNTRUSTED_EXECUTION_CONTEXT")
+
+    wrapped = McpToolTransport(lambda: (_FailingExecutor(), adapter), server_name="orchestra", server_version="1.12.1")
+    result = wrapped.call_tool(_call_params("conductor", "route task"))
+    assert result["isError"] is True
+    receipt = result["_meta"][MCP_EXECUTION_RECEIPT_META_KEY]
+    assert receipt["route_kind"] == "BLOCKED"
+    assert receipt["receipt_status"] == "BLOCKED_POLICY"
+    assert receipt["substantive_execution"] is False
+    assert receipt["governance_status"] == "UNTRUSTED_EXECUTION_CONTEXT"

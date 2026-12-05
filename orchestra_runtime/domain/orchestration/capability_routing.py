@@ -189,6 +189,12 @@ def select_capability_aware_route(
 ) -> CapabilityRouteDecision:
     """Select smallest safe route under Conductor while preserving accountability and independence."""
     role = _nonempty(accountable_role, "accountable_role")
+    role_norm = role.lower()
+    author_norm = (
+        implementation_author.strip().lower()
+        if implementation_author and implementation_author.strip()
+        else None
+    )
     model_decision = evaluate_model_policy(
         model_evidence,
         task_id=task_id,
@@ -211,8 +217,8 @@ def select_capability_aware_route(
         )
 
     if requires_independent_review:
-        if preferred_availability is CapabilityAvailabilityState.VERIFIED_AVAILABLE:
-            if implementation_author and implementation_author == role:
+        if preferred_availability is CapabilityAvailabilityState.VERIFIED_AVAILABLE and not route_only_surface:
+            if author_norm and author_norm == role_norm:
                 return CapabilityRouteDecision(
                     conductor_dispatched=True,
                     accountable_role=role,
@@ -233,7 +239,7 @@ def select_capability_aware_route(
                 fallback_reason=None,
                 model_decision=model_decision,
             )
-        if equivalent_executor and equivalent_executor.strip() and equivalent_executor.strip() != implementation_author:
+        if equivalent_executor and equivalent_executor.strip() and equivalent_executor.strip().lower() != author_norm:
             return CapabilityRouteDecision(
                 conductor_dispatched=True,
                 accountable_role=role,
@@ -303,7 +309,7 @@ def select_capability_aware_route(
             model_decision=model_decision,
         )
 
-    if authorized_direct_root and authorized_direct_root.strip() and role in {"ponytail", "scribe"}:
+    if authorized_direct_root and authorized_direct_root.strip() and role_norm in {"ponytail", "scribe"}:
         return CapabilityRouteDecision(
             conductor_dispatched=True,
             accountable_role=role,
@@ -359,7 +365,7 @@ def evaluate_stage_gate(
     if stage in {ExecutionStage.DEVELOPMENT_CANDIDATE, ExecutionStage.DRAFT_DELIVERY, ExecutionStage.QUALIFICATION, ExecutionStage.PROTECTED_ACTION}:
         if not pre_push_security_passed:
             blockers.append("PRE_PUSH_SECURITY_PRIVACY_CHECK")
-        if not local_tests_passed or (local_tests_sha and normalize_git_sha(local_tests_sha, "local_tests_sha") != sha):
+        if not local_tests_passed or local_tests_sha is None or normalize_git_sha(local_tests_sha, "local_tests_sha") != sha:
             blockers.append("LOCAL_TESTS_EXACT_SHA")
         if not worktree_clean:
             blockers.append("DIRTY_WORKTREE")
