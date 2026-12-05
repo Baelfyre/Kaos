@@ -1,3 +1,8 @@
+## Unreleased: Capability-aware execution and proportional governance remediation (December 5, 2026)
+
+- Add pure-domain capability-aware execution, model-evidence verification, instruction precedence, bounded failure classification, orchestration mode retention, and stage-specific delivery gate contracts (`orchestra_runtime/domain/execution/capability_execution.py`, `orchestra_runtime/domain/orchestration/capability_routing.py`, and `PreflightCapabilityInventoryProducer` in `orchestra_runtime/infrastructure/hosts/capability_inventory.py`).
+- Add machine contract `machine/governance/capability-aware-execution.v1.json` and policy docs (`docs/routing/CAPABILITY_AWARE_EXECUTION_POLICY.md`, `docs/governance/RELEASE_GATES.md`) separating `DEVELOPMENT_CANDIDATE`, `DRAFT_DELIVERY`, `QUALIFICATION`, and `PROTECTED_ACTION` while preserving default route-only MCP behavior, disabled experimental host-native execution, independent review, and owner G3 gates.
+
 ## v1.12.1 candidate: UTM change-impact and evidence pilot (opt-in; unpublished)
 
 - Document opt-in public GitHub CI metadata and retention boundaries, and carry forward previously selected Kontrolled Kaos branding rather than reopening generic ownership attestations.
