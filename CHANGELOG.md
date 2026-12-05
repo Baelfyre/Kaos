@@ -48,6 +48,11 @@ The detailed entries below retain their original development-time **Unreleased**
 - Update version-specific draft privacy and use notices to the approved Kontrolled Kaos product and Baelfyre/Kaos repository identity while retaining local compatibility paths and existing disclosed limitations.
 - Preserve historical Orchestra rights evidence, and add a current-release cross-reference with host-smoke findings and unresolved Governor, Arbiter, rights and publication gates. Remove optional Codex privacy/terms links pointing to GitHub policies rather than misrepresenting them as project disclosures. No legal or release approval is implied.
 
+## Unreleased proposed proportional PRAI applicability (owner-directed, not active)
+
+- Prepare an isolated, conservative `SKIP / ADVISORY / REQUIRED` PRAI applicability classifier for bounded low-risk autonomous tasks, with fail-closed coverage for unknown policy, protected source changes, phases, actions, and material risks.
+- Add focused negative tests and a protected governance proposal without modifying the PRAI validator, existing AQ6/AQ8 requirements, release gates, or the blocked v1.12.0 candidate. Activation requires separate adoption and independent review.
+
 ## Unreleased UIX9 frozen/current guidance identity verification repair
 
 - Separate V1 frozen guidance and evaluator/validator identity checks from the current V2 guidance-manifest digest, retaining both fail-closed validations instead of comparing unrelated epochs.
