@@ -627,6 +627,28 @@
       "runtime_integration": false,
       "authority_note": "UTM is a supported optional, non-mandatory applicability and evidence-aggregation layer. READINESS_EVIDENCE_COMPLETE, QUALIFIED, EFFICACY_PASS, or ADOPT_OPTIONAL do not grant merge, release, deployment, policy activation, destructive, integration-refresh, or other protected-action authority; runtime integration remains disabled."
     },
+    "capability_aware_execution": {
+      "status": "SUPPORTED_DOMAIN_CONTRACT_WITH_MCP_RECEIPT_METADATA",
+      "purpose": "Separate route acknowledgment, substantive execution, review, and clearance; classify capability availability and model evidence truthfully; bound retries; retain established orchestration mode; and separate draft delivery from qualification and protected actions.",
+      "machine_sources": [
+        "machine/governance/capability-aware-execution.v1.json"
+      ],
+      "human_sources": [
+        "docs/routing/CAPABILITY_AWARE_EXECUTION_POLICY.md",
+        "docs/governance/RELEASE_GATES.md"
+      ],
+      "runtime_surfaces": [
+        "orchestra_runtime/domain/execution/capability_execution.py",
+        "orchestra_runtime/domain/orchestration/capability_routing.py",
+        "orchestra_runtime/infrastructure/hosts/capability_inventory.py",
+        "orchestra_runtime/mcp_transport.py"
+      ],
+      "validation_surface": "tests/runtime/test_capability_aware_execution.py",
+      "production_integration": "MCP tools/call results carry io.orchestra/executionReceipt metadata; Conductor/AWF routing selection is not changed",
+      "default_route_only_preserved": true,
+      "experimental_host_native_default": false,
+      "authority_note": "Receipt metadata, ROUTE_ACKNOWLEDGED, NOT_REQUIRED, or EXECUTED_WITH_EVIDENCE never grant review, governance clearance, merge, release, deployment, or global installation authority."
+    },
     "prime_directive_feature_admission_v1": {
       "status": "IMPLEMENTED_CONTRACT_NO_RUNTIME_INTEGRATION",
       "purpose": "Constitutional Prime Directive and machine-validatable Feature Admission and promotion record for evidence-backed capability decisions without creating execution authority.",
@@ -2899,6 +2921,7 @@
     "prap_certification_evidence_schema": "machine/schemas/prap-certification-evidence.schema.json",
     "developer_portal_catalog_schema": "machine/schemas/developer-portal-catalog.schema.json",
     "readme_machine_index_schema": "machine/schemas/readme-machine-index.schema.json",
+    "capability_aware_execution_policy": "machine/governance/capability-aware-execution.v1.json",
     "ui_profile_registry_schema": "machine/schemas/ui-profile-registry.schema.json",
     "ui_profile_registry": "machine/ui/ui-profile-registry.v1.json",
     "component_asset_preservation_schema": "machine/schemas/component-asset-preservation.schema.json",
