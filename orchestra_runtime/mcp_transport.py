@@ -29,6 +29,11 @@ from .services import (
     build_compatibility_composition,
 )
 from .errors import RuntimeContractError
+from .domain.orchestration.capability_routing import (
+    ExecutionReceiptStatus,
+    RouteKind,
+    classify_route_only_response,
+)
 
 
 MCP_PROTOCOL_VERSION = "2026-07-28"
@@ -37,6 +42,7 @@ MCP_CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo"
 MCP_CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities"
 MCP_SERVER_INFO_META_KEY = "io.modelcontextprotocol/serverInfo"
 MCP_RUNTIME_IDENTITY_META_KEY = "io.orchestra/runtimeIdentity"
+MCP_EXECUTION_RECEIPT_META_KEY = "io.orchestra/executionReceipt"
 
 JSONRPC_PARSE_ERROR = -32700
 JSONRPC_INVALID_REQUEST = -32600
@@ -280,12 +286,43 @@ class McpToolTransport:
             raise McpProtocolError(JSONRPC_INVALID_PARAMS, "Tool argument 'prompt' must be a non-empty string")
         return name, prompt
 
-    def _tool_result(self, result: ExecutionResult) -> dict[str, object]:
+    @staticmethod
+    def _execution_receipt(result: ExecutionResult, executor: object | None = None) -> dict[str, object]:
+        governance_status = result.validation.status
+        if not result.success:
+            route_kind = RouteKind.BLOCKED.value
+            receipt_status = (
+                ExecutionReceiptStatus.BLOCKED_POLICY.value
+                if not result.validation.allowed
+                else ExecutionReceiptStatus.FAILED.value
+            )
+            substantive_execution = False
+        elif getattr(executor, "execution_engine", None) is None:
+            route_kind = RouteKind.ROUTE_ONLY_ACKNOWLEDGMENT.value
+            receipt_status = classify_route_only_response(governance_status)[0].value
+            substantive_execution = False
+        else:
+            route_kind = RouteKind.SPECIALIST_EXECUTION.value
+            receipt_status = ExecutionReceiptStatus.EXECUTED_WITH_EVIDENCE.value
+            substantive_execution = True
+        return {
+            "schema_version": "orchestra.mcp-execution-receipt.v1",
+            "route_kind": route_kind,
+            "receipt_status": receipt_status,
+            "substantive_execution": substantive_execution,
+            "independent_review_completed": False,
+            "governance_clearance": False,
+            "governance_status": governance_status,
+        }
+
+    def _tool_result(self, result: ExecutionResult, executor: object | None = None) -> dict[str, object]:
+        meta = self._response_meta()
+        meta[MCP_EXECUTION_RECEIPT_META_KEY] = self._execution_receipt(result, executor)
         return {
             "resultType": "complete",
             "content": [{"type": "text", "text": result.output}],
             "isError": not result.success,
-            "_meta": self._response_meta(),
+            "_meta": meta,
         }
 
     def call_tool(self, params: dict[str, object]) -> dict[str, object]:
@@ -314,7 +351,7 @@ class McpToolTransport:
                 "isError": True,
                 "_meta": self._response_meta(),
             }
-        return self._tool_result(result)
+        return self._tool_result(result, executor)
 
     def handle_message(self, message: object) -> dict[str, object]:
         request_id = self._request_id(message)

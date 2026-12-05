@@ -2,6 +2,7 @@
 
 - Add pure-domain capability-aware execution, model-evidence verification, instruction precedence, bounded failure classification, orchestration mode retention, and stage-specific delivery gate contracts (`orchestra_runtime/domain/execution/capability_execution.py`, `orchestra_runtime/domain/orchestration/capability_routing.py`, and `PreflightCapabilityInventoryProducer` in `orchestra_runtime/infrastructure/hosts/capability_inventory.py`).
 - Add machine contract `machine/governance/capability-aware-execution.v1.json` and policy docs (`docs/routing/CAPABILITY_AWARE_EXECUTION_POLICY.md`, `docs/governance/RELEASE_GATES.md`) separating `DEVELOPMENT_CANDIDATE`, `DRAFT_DELIVERY`, `QUALIFICATION`, and `PROTECTED_ACTION` while preserving default route-only MCP behavior, disabled experimental host-native execution, independent review, and owner G3 gates.
+- Attach `io.orchestra/executionReceipt` metadata on MCP `tools/call` responses (`orchestra_runtime/mcp_transport.py`) and register `capability_aware_execution` in `README.json` so route-only acknowledgments cannot masquerade as substantive execution, independent review, or governance clearance.
 
 ## v1.12.1 candidate: UTM change-impact and evidence pilot (opt-in; unpublished)
 

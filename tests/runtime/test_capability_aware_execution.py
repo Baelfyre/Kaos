@@ -74,6 +74,7 @@ def _sample_descriptor(*, observation: InventoryObservationStatus = InventoryObs
         host_id="codex-cli",
         user_scope_id="user-1",
         workspace_scope_id="ws-1",
+        permission_scope_id="perm-1",
         resource_id="ponytail-exec",
         source_id="host-inventory",
     )
@@ -440,7 +441,7 @@ class CapabilityAwareExecutionTests(unittest.TestCase):
         unavailable = UnavailableCapabilityInventoryProducer().read_cached_snapshot()
         self.assertEqual(unavailable.status, CapabilityInventoryReadStatus.UNKNOWN)
 
-        desc = _sample_descriptor(observation=InventoryObservationStatus.PRESENT)
+        desc = replace(_sample_descriptor(observation=InventoryObservationStatus.PRESENT), review_refs=("ev://review/1",))
         self.assertEqual(availability_from_inventory(desc, verified_host_proof=False), CapabilityAvailabilityState.REPORTED_AVAILABLE)
         self.assertEqual(availability_from_inventory(desc, verified_host_proof=True), CapabilityAvailabilityState.VERIFIED_AVAILABLE)
         denied_desc = _sample_descriptor(observation=InventoryObservationStatus.PRESENT, denied_op=True)
@@ -575,6 +576,366 @@ class CapabilityAwareExecutionTests(unittest.TestCase):
         )
         self.assertFalse(final_gate.allowed)
         self.assertIn("INDEPENDENT_REVIEW_EXACT_SHA", final_gate.blocking_gates)
+
+    def test_17_capability_execution_boundary_and_validation_paths(self) -> None:
+        # _nonempty / _optional_text / availability_from_inventory boundary checks.
+        with self.assertRaises(TypeError):
+            availability_from_inventory("not-a-descriptor")  # type: ignore[arg-type]
+
+        absent = _sample_descriptor(observation=InventoryObservationStatus.ABSENT)
+        self.assertEqual(availability_from_inventory(absent), CapabilityAvailabilityState.UNAVAILABLE)
+
+        unknown_obs = _sample_descriptor(observation=InventoryObservationStatus.UNKNOWN)
+        self.assertEqual(availability_from_inventory(unknown_obs), CapabilityAvailabilityState.UNKNOWN)
+
+        unsupported_obs = _sample_descriptor(observation=InventoryObservationStatus.UNSUPPORTED)
+        self.assertEqual(availability_from_inventory(unsupported_obs), CapabilityAvailabilityState.UNKNOWN)
+
+        # Permission present for a different operation or ALLOWED still resolves availability.
+        denied_other = _sample_descriptor(observation=InventoryObservationStatus.PRESENT, denied_op=True)
+        self.assertEqual(
+            availability_from_inventory(denied_other, operation_id="other_op", verified_host_proof=False),
+            CapabilityAvailabilityState.REPORTED_AVAILABLE,
+        )
+        allowed_identity = CapabilityInventoryIdentity(
+            host_id="codex-cli",
+            user_scope_id="user-1",
+            workspace_scope_id="ws-1",
+            resource_id="ponytail-exec",
+            source_id="host-inventory",
+        )
+        allowed_desc = CapabilityInventoryDescriptor(
+            identity=allowed_identity,
+            resource_kind=CapabilityResourceKind.REGISTERED_SPECIALIST,
+            observation=InventoryObservationStatus.PRESENT,
+            compatibility=InventoryCompatibilityStatus.COMPATIBLE,
+            permissions=(
+                OperationPermissionObservation(
+                    operation_id="ponytail_edit",
+                    status=OperationPermissionStatus.ALLOWED,
+                    evidence_refs=("ev://perm/allow",),
+                ),
+            ),
+            observation_evidence_refs=("ev://obs/allow",),
+            compatibility_evidence_refs=("ev://compat/allow",),
+        )
+        self.assertEqual(
+            availability_from_inventory(allowed_desc, operation_id="ponytail_edit", verified_host_proof=True),
+            CapabilityAvailabilityState.VERIFIED_AVAILABLE,
+        )
+        with self.assertRaises(ValueError):
+            availability_from_inventory(allowed_desc, operation_id="   ")
+
+        # ModelEvidence validation & string enum coercion.
+        with self.assertRaises(TypeError):
+            ModelEvidence(requested_model=123)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            ModelEvidence(
+                requested_model="gpt-6-luna",
+                attestation_source="host_runtime_metadata",
+                verification_status=ModelVerificationStatus.VERIFIED_MATCH,
+            )
+        with self.assertRaises(ValueError):
+            ModelEvidence(
+                requested_model="gpt-6-luna",
+                observed_runtime_model="gpt-6-luna",
+                verification_status=ModelVerificationStatus.VERIFIED_MATCH,
+            )
+        coerced_evidence = ModelEvidence(
+            requested_model="  ",
+            requirement_kind="PREFERRED",  # type: ignore[arg-type]
+            verification_status="NOT_REQUESTED",  # type: ignore[arg-type]
+        )
+        self.assertIsNone(coerced_evidence.requested_model)
+        self.assertEqual(coerced_evidence.requirement_kind, ModelRequirementKind.PREFERRED)
+
+        # ModelInstructionCandidate coercion & empty/blank errors.
+        with self.assertRaises(TypeError):
+            ModelInstructionCandidate(InstructionAuthorityLevel.OWNER_TASK, 123)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            ModelInstructionCandidate(InstructionAuthorityLevel.OWNER_TASK, "   ")
+        coerced_cand = ModelInstructionCandidate(
+            "OWNER_TASK",  # type: ignore[arg-type]
+            "gpt-6-luna",
+            requirement_kind="PREFERRED",  # type: ignore[arg-type]
+        )
+        self.assertEqual(coerced_cand.authority_level, InstructionAuthorityLevel.OWNER_TASK)
+
+        # Empty candidates -> NOT_REQUESTED.
+        empty_prec = resolve_model_instruction_precedence(())
+        self.assertEqual(empty_prec.status, "NOT_REQUESTED")
+        self.assertEqual(empty_prec.verification_status, ModelVerificationStatus.NOT_REQUESTED)
+
+        # evaluate_model_policy POLICY_CONFLICT and VERIFIED_MATCH/NOT_REQUESTED.
+        conflict_ev = ModelEvidence(verification_status=ModelVerificationStatus.POLICY_CONFLICT)
+        self.assertEqual(
+            evaluate_model_policy(conflict_ev, task_id="t", stage="IMPLEMENT", evaluated_at="2026-12-05T10:00:00Z").reason_code,
+            "MODEL_POLICY_CONFLICT",
+        )
+        ok_ev = ModelEvidence(
+            observed_runtime_model="gpt-6-luna",
+            attestation_source="host_runtime_metadata",
+            verification_status=ModelVerificationStatus.VERIFIED_MATCH,
+        )
+        self.assertEqual(
+            evaluate_model_policy(ok_ev, task_id="t", stage="IMPLEMENT", evaluated_at="2026-12-05T10:00:00Z").reason_code,
+            "MODEL_POLICY_SATISFIED",
+        )
+
+        # classify_and_bound_failure string coercion & attempt_count < 1.
+        bound_str = classify_and_bound_failure(
+            "TRANSIENT_FAULT",
+            validator_id="browser",
+            reason_code="TIMEOUT",
+            evidence_digest=DIGEST_1,
+            attempt_count=1,
+        )
+        self.assertTrue(bound_str.retry_allowed)
+        with self.assertRaises(ValueError):
+            classify_and_bound_failure(
+                FailureClassification.TRANSIENT_FAULT,
+                validator_id="browser",
+                reason_code="TIMEOUT",
+                evidence_digest=DIGEST_1,
+                attempt_count=0,
+            )
+
+    def test_18_capability_routing_stage_gates_and_inventory_edge_paths(self) -> None:
+        # resolve_orchestration_mode ESTABLISH_MODE with and without requested_cap.
+        est_with_cap = resolve_orchestration_mode(
+            OrchestrationModeState(selected_mode=None, concurrency_cap=2, established=False),
+            requested_mode="DELEGATED",
+            requested_cap=3,
+        )
+        self.assertEqual(est_with_cap.action, "ESTABLISH_MODE")
+        self.assertEqual(est_with_cap.concurrency_cap, 3)
+
+        est_keep_cap = resolve_orchestration_mode(
+            OrchestrationModeState(selected_mode=None, concurrency_cap=2, established=False),
+            requested_mode="DIRECT",
+        )
+        self.assertEqual(est_keep_cap.action, "ESTABLISH_MODE")
+        self.assertEqual(est_keep_cap.concurrency_cap, 2)
+
+        # classify_route_only_response blank raw_status.
+        with self.assertRaises(ValueError):
+            classify_route_only_response("  ")
+
+        # should_refresh_capabilities when snapshot missing.
+        self.assertTrue(should_refresh_capabilities(snapshot_available=False, trigger=None, evaluated_at="2026-12-05T10:00:00Z"))
+
+        # select_capability_aware_route edge paths.
+        pref_ev = ModelEvidence(
+            requested_model="gpt-6-luna",
+            requirement_kind=ModelRequirementKind.PREFERRED,
+            verification_status=ModelVerificationStatus.NOT_OBSERVABLE,
+        )
+        # Equivalent independent reviewer when preferred reviewer unavailable.
+        eq_review = select_capability_aware_route(
+            accountable_role="cipher",
+            task_id="t18",
+            stage=ExecutionStage.QUALIFICATION,
+            preferred_availability=CapabilityAvailabilityState.UNAVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            equivalent_executor="overseer",
+            implementation_author="ponytail",
+            requires_independent_review=True,
+        )
+        self.assertEqual(eq_review.route_kind, RouteKind.EQUIVALENT_AUTHORIZED_SPECIALIST)
+        self.assertEqual(eq_review.actual_executor, "overseer")
+
+        # Route-only surface acknowledgment.
+        route_only = select_capability_aware_route(
+            accountable_role="conductor",
+            task_id="t18",
+            stage=ExecutionStage.IMPLEMENT,
+            preferred_availability=CapabilityAvailabilityState.VERIFIED_AVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            route_only_surface=True,
+        )
+        self.assertEqual(route_only.route_kind, RouteKind.ROUTE_ONLY_ACKNOWLEDGMENT)
+        self.assertEqual(route_only.status, ExecutionReceiptStatus.ROUTE_ACKNOWLEDGED)
+
+        # POLICY_DENIED availability blocks.
+        denied_route = select_capability_aware_route(
+            accountable_role="ponytail",
+            task_id="t18",
+            stage=ExecutionStage.IMPLEMENT,
+            preferred_availability=CapabilityAvailabilityState.POLICY_DENIED,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+        )
+        self.assertEqual(denied_route.status, ExecutionReceiptStatus.BLOCKED_POLICY)
+
+        # Equivalent executor fallback for non-review execution.
+        eq_exec = select_capability_aware_route(
+            accountable_role="ponytail",
+            task_id="t18",
+            stage=ExecutionStage.IMPLEMENT,
+            preferred_availability=CapabilityAvailabilityState.UNAVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            equivalent_executor="authorized-dept-worker",
+        )
+        self.assertEqual(eq_exec.route_kind, RouteKind.EQUIVALENT_AUTHORIZED_SPECIALIST)
+
+        # Non-ponytail/scribe role cannot use root direct fallback -> BLOCKED_CAPABILITY.
+        blocked_cap = select_capability_aware_route(
+            accountable_role="cipher",
+            task_id="t18",
+            stage=ExecutionStage.IMPLEMENT,
+            preferred_availability=CapabilityAvailabilityState.UNAVAILABLE,
+            model_evidence=pref_ev,
+            evaluated_at="2026-12-05T10:00:00Z",
+            authorized_direct_root="root-implementer",
+        )
+        self.assertEqual(blocked_cap.status, ExecutionReceiptStatus.BLOCKED_CAPABILITY)
+        self.assertEqual(blocked_cap.route_kind, RouteKind.BLOCKED)
+
+        # evaluate_stage_gate edge paths: dirty worktree, local SHA mismatch, missing push auth, DEVELOPMENT_CANDIDATE, QUALIFICATION pass, PROTECTED_ACTION pass.
+        dirty = evaluate_stage_gate(
+            stage=ExecutionStage.DEVELOPMENT_CANDIDATE,
+            candidate_sha=SHA_A,
+            worktree_clean=False,
+            pre_push_security_passed=True,
+            local_tests_passed=True,
+            local_tests_sha=SHA_B,
+        )
+        self.assertFalse(dirty.allowed)
+        self.assertIn("DIRTY_WORKTREE", dirty.blocking_gates)
+        self.assertIn("LOCAL_TESTS_EXACT_SHA", dirty.blocking_gates)
+
+        no_push_auth = evaluate_stage_gate(
+            stage=ExecutionStage.DRAFT_DELIVERY,
+            candidate_sha=SHA_A,
+            worktree_clean=True,
+            pre_push_security_passed=True,
+            local_tests_passed=True,
+            local_tests_sha=SHA_A,
+            non_force_push_authorized=False,
+        )
+        self.assertFalse(no_push_auth.allowed)
+        self.assertIn("NON_FORCE_PUSH_AUTHORIZATION", no_push_auth.blocking_gates)
+
+        qual_ok = evaluate_stage_gate(
+            stage=ExecutionStage.QUALIFICATION,
+            candidate_sha=SHA_A,
+            worktree_clean=True,
+            pre_push_security_passed=True,
+            local_tests_passed=True,
+            local_tests_sha=SHA_A,
+            hosted_ci_passed=True,
+            hosted_ci_sha=SHA_A,
+            independent_review_passed=True,
+            independent_review_sha=SHA_A,
+        )
+        self.assertTrue(qual_ok.allowed)
+        self.assertTrue(qual_ok.qualified)
+        self.assertEqual(qual_ok.next_eligible_action, "AWAITING_G3_OWNER_APPROVAL")
+
+        prot_ok = evaluate_stage_gate(
+            stage=ExecutionStage.PROTECTED_ACTION,
+            candidate_sha=SHA_A,
+            worktree_clean=True,
+            pre_push_security_passed=True,
+            local_tests_passed=True,
+            local_tests_sha=SHA_A,
+            hosted_ci_passed=True,
+            hosted_ci_sha=SHA_A,
+            independent_review_passed=True,
+            independent_review_sha=SHA_A,
+            owner_protected_approval=True,
+        )
+        self.assertTrue(prot_ok.allowed)
+        self.assertEqual(prot_ok.next_eligible_action, "EXECUTE_PROTECTED_ACTION")
+
+        # Receipt attempt_count < 1, MALFORMED_RECEIPT, and UTM_SHA_MISMATCH.
+        with self.assertRaises(ValueError):
+            CapabilityExecutionReceipt(
+                run_id="r1",
+                task_id="t1",
+                stage=ExecutionStage.IMPLEMENT,
+                accountable_role="ponytail",
+                actual_executor="root",
+                route_kind=RouteKind.AUTHORIZED_DIRECT_ROOT,
+                capability_snapshot_ref="preflight://1",
+                model_evidence=pref_ev,
+                policy_rule_and_authority="capability-aware-execution.v1",
+                fallback_reason=None,
+                owner_exception_ref=None,
+                attempt_count=0,
+                status=ExecutionReceiptStatus.EXECUTED_WITH_EVIDENCE,
+                artifact_or_findings_refs=(),
+                candidate_sha=SHA_A,
+                candidate_tree=TREE_A,
+                recorded_at="2026-12-05T10:00:00Z",
+            )
+        self.assertEqual(
+            validate_receipt_integrity("not-a-receipt", expected_run_id="r1", expected_candidate_sha=SHA_A),  # type: ignore[arg-type]
+            (False, "MALFORMED_RECEIPT"),
+        )
+        valid_receipt = CapabilityExecutionReceipt(
+            run_id="r1",
+            task_id="t1",
+            stage=ExecutionStage.QUALIFICATION,
+            accountable_role="ponytail",
+            actual_executor="root",
+            route_kind=RouteKind.AUTHORIZED_DIRECT_ROOT,
+            capability_snapshot_ref="preflight://1",
+            model_evidence=pref_ev,
+            policy_rule_and_authority="capability-aware-execution.v1",
+            fallback_reason=None,
+            owner_exception_ref=None,
+            attempt_count=1,
+            status=ExecutionReceiptStatus.EXECUTED_WITH_EVIDENCE,
+            artifact_or_findings_refs=(),
+            candidate_sha=SHA_A,
+            candidate_tree=TREE_A,
+            recorded_at="2026-12-05T10:00:00Z",
+        )
+        self.assertEqual(
+            validate_receipt_integrity(
+                valid_receipt,
+                expected_run_id="r1",
+                expected_candidate_sha=SHA_A,
+                utm_verdict={"subject_sha": SHA_B},
+            ),
+            (False, "UTM_SHA_MISMATCH"),
+        )
+
+        # PreflightCapabilityInventoryProducer: default None -> UNKNOWN, non-TARGETED trigger -> False, refreshed_snapshot replaces.
+        default_producer = PreflightCapabilityInventoryProducer()
+        self.assertEqual(default_producer.read_cached_snapshot().status, CapabilityInventoryReadStatus.UNKNOWN)
+
+        desc = replace(_sample_descriptor(observation=InventoryObservationStatus.PRESENT), review_refs=("ev://review/1",))
+        fresh_producer = PreflightCapabilityInventoryProducer(
+            CapabilityInventoryReadResult(CapabilityInventoryReadStatus.READ, descriptors=(desc,))
+        )
+        # Matching current identity + fresh timestamp -> CACHE_REUSE_HINT (not TARGETED_DISCOVERY) -> False.
+        non_targeted, _ = fresh_producer.refresh_if_warranted(
+            trigger=CapabilityDiscoveryTrigger(
+                kind=CapabilityDiscoveryTriggerKind.USER_REQUEST,
+                resource_ids=("ponytail-exec",),
+            ),
+            current_identities=(desc.identity,),
+            evaluated_at="2026-12-05T10:00:00Z",
+        )
+        self.assertFalse(non_targeted)
+
+        new_snapshot = CapabilityInventoryReadResult(CapabilityInventoryReadStatus.READ, descriptors=(desc,))
+        did_refresh, updated = fresh_producer.refresh_if_warranted(
+            trigger=CapabilityDiscoveryTrigger(
+                kind=CapabilityDiscoveryTriggerKind.STALE_OBSERVATION,
+                resource_ids=("ponytail-exec",),
+            ),
+            current_identities=(desc.identity,),
+            evaluated_at="2026-12-05T12:00:00Z",
+            refreshed_snapshot=new_snapshot,
+        )
+        self.assertTrue(did_refresh)
+        self.assertEqual(updated, new_snapshot)
 
 
 if __name__ == "__main__":
