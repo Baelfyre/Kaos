@@ -176,6 +176,7 @@ def main() -> None:
                 if b"@codebase" in codex_content:
                     raise AssertionError(f"Governor support export must omit source provenance markers: {relative}")
                 source_content = source_content.replace(b"\r\n", b"\n")
+                codex_content = codex_content.replace(b"\r\n", b"\n")
             if source_content != codex_content:
                 raise AssertionError(f"{slug} source/Codex support parity failed: {relative}")
             mirrored += 1
