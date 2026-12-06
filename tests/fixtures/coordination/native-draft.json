@@ -1,0 +1,909 @@
+{
+  "plan": {
+    "session_id": "p6-qual-20261206",
+    "steps": [
+      {
+        "id": "route",
+        "specialist": "conductor",
+        "domain": "routing",
+        "ownership_scope": "Route named specialists within task scope",
+        "output_contract_type": "routing-plan",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/conductor/SKILL.md"
+        ]
+      },
+      {
+        "id": "review-graph",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "ownership_scope": "Review graph ownership and semantic dependencies",
+        "output_contract_type": "graph-review",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      },
+      {
+        "id": "architecture",
+        "specialist": "clockwork",
+        "domain": "architecture",
+        "ownership_scope": "Own interface and implementation boundary contract",
+        "output_contract_type": "architecture-contract",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/clockwork/SKILL.md"
+        ]
+      },
+      {
+        "id": "security",
+        "specialist": "cipher",
+        "domain": "security",
+        "ownership_scope": "Own input-validation security contract",
+        "output_contract_type": "security-contract",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/cipher/SKILL.md"
+        ]
+      },
+      {
+        "id": "acceptance",
+        "specialist": "overseer",
+        "domain": "validation",
+        "ownership_scope": "Own acceptance and independent test requirements",
+        "output_contract_type": "validation-contract",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/overseer/SKILL.md"
+        ]
+      },
+      {
+        "id": "assemble",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "ownership_scope": "Assemble immutable accepted specialist references",
+        "output_contract_type": "cross-layer-contract-packet",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      },
+      {
+        "id": "record-freeze",
+        "specialist": "conductor",
+        "domain": "routing",
+        "ownership_scope": "Record actual owner confirmation; no self-freeze",
+        "output_contract_type": "owner-freeze-record",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/conductor/SKILL.md"
+        ]
+      },
+      {
+        "id": "continuation",
+        "specialist": "arbiter",
+        "domain": "continuity",
+        "ownership_scope": "Evaluate continuation using frozen packet and separate authority",
+        "output_contract_type": "transition-decision",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/arbiter/SKILL.md"
+        ]
+      },
+      {
+        "id": "implement",
+        "specialist": "ponytail",
+        "domain": "implementation",
+        "ownership_scope": "Implement only authorized fixture paths after gates",
+        "output_contract_type": "implementation-delta",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/ponytail/SKILL.md"
+        ]
+      },
+      {
+        "id": "verify",
+        "specialist": "overseer",
+        "domain": "validation",
+        "ownership_scope": "Own independent post-write verification",
+        "output_contract_type": "validation-evidence",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/overseer/SKILL.md"
+        ]
+      },
+      {
+        "id": "security-review",
+        "specialist": "cipher",
+        "domain": "security",
+        "ownership_scope": "Independently review exact implementation diff against security constraints",
+        "output_contract_type": "security-review-evidence",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/cipher/SKILL.md"
+        ]
+      },
+      {
+        "id": "reconcile",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "ownership_scope": "Compare handoff delta against frozen packet and report invalidations",
+        "output_contract_type": "reconciliation-report",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      }
+    ],
+    "sequence_edges": [
+      {
+        "from_node": "route",
+        "to_node": "review-graph",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Conductor activates coordination"
+      },
+      {
+        "from_node": "review-graph",
+        "to_node": "architecture",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Resolve graph concerns before requesting domain contracts"
+      },
+      {
+        "from_node": "review-graph",
+        "to_node": "security",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Resolve graph concerns before requesting domain contracts"
+      },
+      {
+        "from_node": "architecture",
+        "to_node": "acceptance",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Validation requirements consume interface decisions"
+      },
+      {
+        "from_node": "security",
+        "to_node": "acceptance",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Validation requirements consume security constraints"
+      },
+      {
+        "from_node": "architecture",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted architecture contract"
+      },
+      {
+        "from_node": "security",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted security contract"
+      },
+      {
+        "from_node": "acceptance",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted validation contract"
+      },
+      {
+        "from_node": "assemble",
+        "to_node": "record-freeze",
+        "relation": "GOVERNANCE_GATES",
+        "reason": "READY packet requires actual owner confirmation"
+      },
+      {
+        "from_node": "record-freeze",
+        "to_node": "continuation",
+        "relation": "GOVERNANCE_GATES",
+        "reason": "Arbiter checks actual freeze and separate implementation authority"
+      },
+      {
+        "from_node": "continuation",
+        "to_node": "implement",
+        "relation": "IMPLEMENTS_AFTER",
+        "reason": "Only valid continuation permits bounded write"
+      },
+      {
+        "from_node": "implement",
+        "to_node": "verify",
+        "relation": "VALIDATES_AFTER",
+        "reason": "Independent verification uses exact implementation delta"
+      },
+      {
+        "from_node": "implement",
+        "to_node": "security-review",
+        "relation": "VALIDATES_AFTER",
+        "reason": "Independent security review uses exact diff"
+      },
+      {
+        "from_node": "verify",
+        "to_node": "reconcile",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Reconciliation consumes independent validation evidence"
+      },
+      {
+        "from_node": "security-review",
+        "to_node": "reconcile",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Reconciliation consumes independent security review"
+      }
+    ],
+    "invalidation_edges": [
+      {
+        "source_node": "architecture",
+        "target_node": "acceptance",
+        "trigger_categories": [
+          "INTERFACE_CHANGE",
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Reassess interface acceptance criteria"
+      },
+      {
+        "source_node": "security",
+        "target_node": "acceptance",
+        "trigger_categories": [
+          "POLICY_CHANGE",
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Reassess security acceptance criteria"
+      },
+      {
+        "source_node": "architecture",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble references after architecture revision"
+      },
+      {
+        "source_node": "security",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble references after security revision"
+      },
+      {
+        "source_node": "acceptance",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "VALIDATION_REQUIREMENT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble acceptance references"
+      },
+      {
+        "source_node": "assemble",
+        "target_node": "record-freeze",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "owner-freeze-record"
+        ],
+        "required_reentry": true,
+        "reason": "Require new confirmation for changed packet"
+      },
+      {
+        "source_node": "record-freeze",
+        "target_node": "continuation",
+        "trigger_categories": [
+          "AUTHORITY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "transition-decision"
+        ],
+        "required_reentry": true,
+        "reason": "Recheck continuation after authority change"
+      },
+      {
+        "source_node": "continuation",
+        "target_node": "implement",
+        "trigger_categories": [
+          "AUTHORITY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "implementation-delta"
+        ],
+        "required_reentry": true,
+        "reason": "Stop implementation if continuation authority changes"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "verify",
+        "trigger_categories": [
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-evidence"
+        ],
+        "required_reentry": true,
+        "reason": "Revalidate exact changed fixture"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "security-review",
+        "trigger_categories": [
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "security-review-evidence"
+        ],
+        "required_reentry": true,
+        "reason": "Repeat independent review of changed diff"
+      },
+      {
+        "source_node": "verify",
+        "target_node": "reconcile",
+        "trigger_categories": [
+          "VALIDATION_REQUIREMENT_CHANGE",
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "reconciliation-report"
+        ],
+        "required_reentry": true,
+        "reason": "Reconcile against current validation evidence"
+      },
+      {
+        "source_node": "security-review",
+        "target_node": "reconcile",
+        "trigger_categories": [
+          "POLICY_CHANGE",
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "reconciliation-report"
+        ],
+        "required_reentry": true,
+        "reason": "Reconcile against current security review"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "architecture",
+        "trigger_categories": [
+          "INTERFACE_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "architecture-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Return interface deviations to architecture owner"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "security",
+        "trigger_categories": [
+          "POLICY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "security-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Return security deviations to security owner"
+      }
+    ]
+  },
+  "graph": {
+    "schema_version": "tuner-protocol-v1",
+    "graph_id": "p6-qual-20261206.graph",
+    "session_id": "p6-qual-20261206",
+    "graph_revision": 1,
+    "nodes": [
+      {
+        "node_id": "acceptance",
+        "specialist": "overseer",
+        "domain": "validation",
+        "required": true,
+        "ownership_scope": "Own acceptance and independent test requirements",
+        "input_contracts": [],
+        "output_contract_type": "validation-contract",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/overseer/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "architecture",
+        "specialist": "clockwork",
+        "domain": "architecture",
+        "required": true,
+        "ownership_scope": "Own interface and implementation boundary contract",
+        "input_contracts": [],
+        "output_contract_type": "architecture-contract",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/clockwork/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "assemble",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "required": true,
+        "ownership_scope": "Assemble immutable accepted specialist references",
+        "input_contracts": [],
+        "output_contract_type": "cross-layer-contract-packet",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "continuation",
+        "specialist": "arbiter",
+        "domain": "continuity",
+        "required": true,
+        "ownership_scope": "Evaluate continuation using frozen packet and separate authority",
+        "input_contracts": [],
+        "output_contract_type": "transition-decision",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/arbiter/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "implement",
+        "specialist": "ponytail",
+        "domain": "implementation",
+        "required": true,
+        "ownership_scope": "Implement only authorized fixture paths after gates",
+        "input_contracts": [],
+        "output_contract_type": "implementation-delta",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/ponytail/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "reconcile",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "required": true,
+        "ownership_scope": "Compare handoff delta against frozen packet and report invalidations",
+        "input_contracts": [],
+        "output_contract_type": "reconciliation-report",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "record-freeze",
+        "specialist": "conductor",
+        "domain": "routing",
+        "required": true,
+        "ownership_scope": "Record actual owner confirmation; no self-freeze",
+        "input_contracts": [],
+        "output_contract_type": "owner-freeze-record",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/conductor/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "review-graph",
+        "specialist": "the-tuner",
+        "domain": "coordination",
+        "required": true,
+        "ownership_scope": "Review graph ownership and semantic dependencies",
+        "input_contracts": [],
+        "output_contract_type": "graph-review",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/the-tuner/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "route",
+        "specialist": "conductor",
+        "domain": "routing",
+        "required": true,
+        "ownership_scope": "Route named specialists within task scope",
+        "input_contracts": [],
+        "output_contract_type": "routing-plan",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/conductor/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "security",
+        "specialist": "cipher",
+        "domain": "security",
+        "required": true,
+        "ownership_scope": "Own input-validation security contract",
+        "input_contracts": [],
+        "output_contract_type": "security-contract",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/cipher/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "security-review",
+        "specialist": "cipher",
+        "domain": "security",
+        "required": true,
+        "ownership_scope": "Independently review exact implementation diff against security constraints",
+        "input_contracts": [],
+        "output_contract_type": "security-review-evidence",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/cipher/SKILL.md"
+        ]
+      },
+      {
+        "node_id": "verify",
+        "specialist": "overseer",
+        "domain": "validation",
+        "required": true,
+        "ownership_scope": "Own independent post-write verification",
+        "input_contracts": [],
+        "output_contract_type": "validation-evidence",
+        "status": "NOT_REQUESTED",
+        "source_references": [
+          "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+          "qualification-protocol/task-scope.json",
+          "role-sources/skills/overseer/SKILL.md"
+        ]
+      }
+    ],
+    "sequence_edges": [
+      {
+        "from_node": "acceptance",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted validation contract"
+      },
+      {
+        "from_node": "architecture",
+        "to_node": "acceptance",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Validation requirements consume interface decisions"
+      },
+      {
+        "from_node": "architecture",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted architecture contract"
+      },
+      {
+        "from_node": "assemble",
+        "to_node": "record-freeze",
+        "relation": "GOVERNANCE_GATES",
+        "reason": "READY packet requires actual owner confirmation"
+      },
+      {
+        "from_node": "continuation",
+        "to_node": "implement",
+        "relation": "IMPLEMENTS_AFTER",
+        "reason": "Only valid continuation permits bounded write"
+      },
+      {
+        "from_node": "implement",
+        "to_node": "security-review",
+        "relation": "VALIDATES_AFTER",
+        "reason": "Independent security review uses exact diff"
+      },
+      {
+        "from_node": "implement",
+        "to_node": "verify",
+        "relation": "VALIDATES_AFTER",
+        "reason": "Independent verification uses exact implementation delta"
+      },
+      {
+        "from_node": "record-freeze",
+        "to_node": "continuation",
+        "relation": "GOVERNANCE_GATES",
+        "reason": "Arbiter checks actual freeze and separate implementation authority"
+      },
+      {
+        "from_node": "review-graph",
+        "to_node": "architecture",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Resolve graph concerns before requesting domain contracts"
+      },
+      {
+        "from_node": "review-graph",
+        "to_node": "security",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Resolve graph concerns before requesting domain contracts"
+      },
+      {
+        "from_node": "route",
+        "to_node": "review-graph",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Conductor activates coordination"
+      },
+      {
+        "from_node": "security",
+        "to_node": "acceptance",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Validation requirements consume security constraints"
+      },
+      {
+        "from_node": "security",
+        "to_node": "assemble",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Require accepted security contract"
+      },
+      {
+        "from_node": "security-review",
+        "to_node": "reconcile",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Reconciliation consumes independent security review"
+      },
+      {
+        "from_node": "verify",
+        "to_node": "reconcile",
+        "relation": "REQUIRES_BEFORE",
+        "reason": "Reconciliation consumes independent validation evidence"
+      }
+    ],
+    "invalidation_edges": [
+      {
+        "source_node": "acceptance",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "VALIDATION_REQUIREMENT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble acceptance references"
+      },
+      {
+        "source_node": "architecture",
+        "target_node": "acceptance",
+        "trigger_categories": [
+          "CONTRACT_CHANGE",
+          "INTERFACE_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Reassess interface acceptance criteria"
+      },
+      {
+        "source_node": "architecture",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble references after architecture revision"
+      },
+      {
+        "source_node": "assemble",
+        "target_node": "record-freeze",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "owner-freeze-record"
+        ],
+        "required_reentry": true,
+        "reason": "Require new confirmation for changed packet"
+      },
+      {
+        "source_node": "continuation",
+        "target_node": "implement",
+        "trigger_categories": [
+          "AUTHORITY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "implementation-delta"
+        ],
+        "required_reentry": true,
+        "reason": "Stop implementation if continuation authority changes"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "architecture",
+        "trigger_categories": [
+          "INTERFACE_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "architecture-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Return interface deviations to architecture owner"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "security",
+        "trigger_categories": [
+          "POLICY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "security-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Return security deviations to security owner"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "security-review",
+        "trigger_categories": [
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "security-review-evidence"
+        ],
+        "required_reentry": true,
+        "reason": "Repeat independent review of changed diff"
+      },
+      {
+        "source_node": "implement",
+        "target_node": "verify",
+        "trigger_categories": [
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-evidence"
+        ],
+        "required_reentry": true,
+        "reason": "Revalidate exact changed fixture"
+      },
+      {
+        "source_node": "record-freeze",
+        "target_node": "continuation",
+        "trigger_categories": [
+          "AUTHORITY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "transition-decision"
+        ],
+        "required_reentry": true,
+        "reason": "Recheck continuation after authority change"
+      },
+      {
+        "source_node": "security",
+        "target_node": "acceptance",
+        "trigger_categories": [
+          "CONTRACT_CHANGE",
+          "POLICY_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "validation-contract"
+        ],
+        "required_reentry": true,
+        "reason": "Reassess security acceptance criteria"
+      },
+      {
+        "source_node": "security",
+        "target_node": "assemble",
+        "trigger_categories": [
+          "CONTRACT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "cross-layer-contract-packet"
+        ],
+        "required_reentry": true,
+        "reason": "Reassemble references after security revision"
+      },
+      {
+        "source_node": "security-review",
+        "target_node": "reconcile",
+        "trigger_categories": [
+          "POLICY_CHANGE",
+          "SOURCE_REVISION_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "reconciliation-report"
+        ],
+        "required_reentry": true,
+        "reason": "Reconcile against current security review"
+      },
+      {
+        "source_node": "verify",
+        "target_node": "reconcile",
+        "trigger_categories": [
+          "SOURCE_REVISION_CHANGE",
+          "VALIDATION_REQUIREMENT_CHANGE"
+        ],
+        "invalidated_outputs": [
+          "reconciliation-report"
+        ],
+        "required_reentry": true,
+        "reason": "Reconcile against current validation evidence"
+      }
+    ]
+  },
+  "inventory": {
+    "permitted_roles": [
+      "arbiter",
+      "chronicler",
+      "cipher",
+      "cloak",
+      "clockwork",
+      "conductor",
+      "overseer",
+      "ponytail",
+      "scribe",
+      "the-governor",
+      "the-steward",
+      "the-tuner",
+      "weaver"
+    ],
+    "required_roles": [
+      "arbiter",
+      "cipher",
+      "clockwork",
+      "conductor",
+      "overseer",
+      "ponytail",
+      "the-tuner"
+    ],
+    "known_sources": [
+      "qualification-protocol/CROSS_SPECIALIST_COORDINATION_PROTOCOL.md",
+      "qualification-protocol/task-scope.json",
+      "role-sources/skills/arbiter/SKILL.md",
+      "role-sources/skills/cipher/SKILL.md",
+      "role-sources/skills/clockwork/SKILL.md",
+      "role-sources/skills/conductor/SKILL.md",
+      "role-sources/skills/overseer/SKILL.md",
+      "role-sources/skills/ponytail/SKILL.md",
+      "role-sources/skills/the-tuner/SKILL.md"
+    ],
+    "graph_sha256": "2543943bf5fbffa48a3943666dff4d6e547becc2c84d5f6290b70f180b09ca64"
+  }
+}
