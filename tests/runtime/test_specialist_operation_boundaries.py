@@ -3,6 +3,7 @@ from __future__ import annotations
 # @codebase_provenance_JEO
 # @codebase_rights_JEO
 
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,10 +30,24 @@ from orchestra_runtime.specialist_execution import (
     SpecialistRuntimeExecutor,
     SpecialistSideEffectClass,
 )
-from orchestra_runtime.services import GovernanceValidator
+from orchestra_runtime.services import GovernanceValidator, _ACTIVE_RUNTIME_EXECUTIONS
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@contextmanager
+def _bind_active_specialist_context(executor):
+    stack = _ACTIVE_RUNTIME_EXECUTIONS.get()
+    exec_token = _ACTIVE_RUNTIME_EXECUTIONS.set((*stack, (executor, executor.composition, {})))
+    pend_token = executor._pending_execution.set(
+        SimpleNamespace(adapter=None, prompt="test", metadata={})
+    )
+    try:
+        yield
+    finally:
+        executor._pending_execution.reset(pend_token)
+        _ACTIVE_RUNTIME_EXECUTIONS.reset(exec_token)
 
 
 class ReadOnlyWorkspaceFixture:
@@ -231,15 +246,12 @@ def test_registered_defensive_review_dispatch_uses_only_read_capabilities(
     executor = _runtime(lambda: engine, provider, root=read_only_review_candidate_root)
     request = _request(executor, "security-check", root=read_only_review_candidate_root)
     executor._build_request = lambda *_args: request
-    token = executor._pending_execution.set(object())
-    try:
+    with _bind_active_specialist_context(executor):
         result = executor._execute_specialist(
             "codex",
             RouteDecision("security-check", "cipher", True, "defensive review"),
             ValidationResult(True, "VALIDATED", (), ()),
         )
-    finally:
-        executor._pending_execution.reset(token)
 
     assert result.reason_code == "SPECIALIST_REVIEW_FINDINGS"
     assert engine.requests[0].operation_id == DEFENSIVE_SECURITY_REVIEW.operation_id
@@ -359,15 +371,12 @@ def test_unknown_cipher_operation_cannot_fall_through_to_generic_engine() -> Non
     executor = _runtime(lambda: engine)
     request = _request(executor, "cipher-custom")
     executor._build_request = lambda *_args: request
-    token = executor._pending_execution.set(object())
-    try:
+    with _bind_active_specialist_context(executor):
         result = executor._execute_specialist(
             "codex",
             RouteDecision("cipher-custom", "cipher", True, "unregistered route"),
             ValidationResult(True, "REVIEW_ONLY_ELIGIBLE", (), ()),
         )
-    finally:
-        executor._pending_execution.reset(token)
 
     assert result.reason_code == "MISSING_CIPHER_OPERATION_CONTRACT"
     assert engine.calls == 0
@@ -378,15 +387,12 @@ def test_protected_security_execution_without_verified_authorization_never_calls
     executor = _runtime(lambda: engine)
     request = _request(executor, "cipher")
     executor._build_request = lambda *_args: request
-    token = executor._pending_execution.set(object())
-    try:
+    with _bind_active_specialist_context(executor):
         result = executor._execute_specialist(
             "codex",
             RouteDecision("cipher", "cipher", True, "protected execution"),
             ValidationResult(True, "VALIDATED", (), ()),
         )
-    finally:
-        executor._pending_execution.reset(token)
 
     assert result.reason_code == "TRUSTED_GOVERNANCE_AUTHORITY_REQUIRED"
     assert engine.calls == 0
@@ -459,15 +465,12 @@ def test_review_only_engine_cannot_fall_through_to_generic_specialist_execution(
     executor = _runtime(lambda: engine, provider)
     request = _request(executor, "review-docs")
     executor._build_request = lambda *_args: request
-    token = executor._pending_execution.set(object())
-    try:
+    with _bind_active_specialist_context(executor):
         result = executor._execute_specialist(
             "codex",
             RouteDecision("review-docs", "scribe", False, "ordinary route"),
             ValidationResult(True, "VALIDATED", (), ()),
         )
-    finally:
-        executor._pending_execution.reset(token)
 
     assert result.reason_code == "SPECIALIST_ENGINE_CAPABILITY_REQUIRED"
     assert engine.requests == []
