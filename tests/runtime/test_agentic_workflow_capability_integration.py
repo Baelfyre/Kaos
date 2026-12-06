@@ -275,6 +275,34 @@ def _verify(evidence: TrustedRuntimeEvidence, *, evaluated_at: str, replay_guard
     )
 
 
+def test_trusted_runtime_evidence_deep_freezes_nested_stage_gate_facts() -> None:
+    nested_list = ["before"]
+    nested_set = {"original"}
+    nested_mapping = {
+        "items": nested_list,
+        "labels": nested_set,
+        "scalar": "unchanged",
+    }
+    caller_facts = {"nested": nested_mapping}
+    evidence = _evidence(stage_gate_facts=caller_facts)
+    digest_before_mutation = evidence.compute_receipt_digest()
+
+    nested_mapping["added"] = "caller mutation"
+    nested_list.append("after")
+    nested_set.add("added")
+    caller_facts["new"] = "caller mutation"
+
+    frozen_nested = evidence.stage_gate_facts["nested"]
+    assert frozen_nested["items"] == ("before",)
+    assert frozen_nested["labels"] == frozenset({"original"})
+    assert frozen_nested["scalar"] == "unchanged"
+    assert "added" not in frozen_nested
+    assert "new" not in evidence.stage_gate_facts
+    assert evidence.compute_receipt_digest() == digest_before_mutation
+    with pytest.raises(TypeError):
+        frozen_nested["scalar"] = "changed"
+
+
 @pytest.mark.parametrize(
     "change",
     [

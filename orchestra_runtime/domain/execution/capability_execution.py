@@ -12,7 +12,7 @@ from datetime import datetime
 from enum import Enum
 from threading import Lock
 from types import MappingProxyType
-from typing import Iterable, Mapping, Protocol
+from typing import Any, Iterable, Mapping, Protocol
 
 from ...shared.canonicalization import (
     normalize_sha256,
@@ -56,6 +56,21 @@ def _json_serializable(value: object) -> object:
         return {str(key): _json_serializable(item) for key, item in value.items()}
     if isinstance(value, (tuple, list)):
         return [_json_serializable(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted(
+            (_json_serializable(item) for item in value),
+            key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")),
+        )
+    return value
+
+
+def _freeze_fact_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_fact_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_fact_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_fact_value(item) for item in value)
     return value
 
 
@@ -272,7 +287,7 @@ class TrustedRuntimeEvidence:
         if not isinstance(self.stage_gate_facts, Mapping):
             raise TypeError("stage_gate_facts must be a mapping")
         object.__setattr__(self, "specialist_availability", MappingProxyType(availability))
-        object.__setattr__(self, "stage_gate_facts", MappingProxyType(dict(self.stage_gate_facts)))
+        object.__setattr__(self, "stage_gate_facts", _freeze_fact_value(self.stage_gate_facts))
 
 
 class TrustedRuntimeEvidencePort(Protocol):
