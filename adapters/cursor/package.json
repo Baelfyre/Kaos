@@ -1,7 +1,7 @@
 {
   "name": "orchestra-cursor-scaffold",
   "displayName": "Kontrolled Kaos Cursor Scaffold",
-  "version": "1.12.1",
+  "version": "1.12.3",
   "private": true,
   "description": "Scaffold-only Cursor packaging manifest for Kontrolled Kaos runtime adapter integration.",
   "orchestra": {

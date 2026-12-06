@@ -1,3 +1,10 @@
+## Unreleased: Kontrolled Kaos v1.12.3 maintenance source candidate (December 6, 2026)
+
+- Stage source package version `1.12.3` after published `v1.12.1` (skipping `v1.12.2` and superseding `v1.13.0` per owner authorization). This source bump alone is not a GitHub tag, release, deployment, or global plugin update.
+- Enforce trusted runtime evidence binding, replay protection, recursive `stage_gate_facts` deep-freezing, strict `trusted_facts` policy-field isolation, and per-call isolated child runtime context (`PR #1019`). No authenticated production runtime evidence provider exists yet; missing or unverified evidence fails closed.
+- Integrate opt-in Codex native specialist agent export (excluding experimental Dagger) and deterministic coordination draft compilation (`adapters/codex/export_native_agents.py`, `adapters/codex/compile_coordination_draft.py`).
+- Normalize committed CRLF blobs to LF, harden Windows test parity/timing boundaries, and scope `pytest==8.4.2` exclusively to `.github/workflows/mutation-confidence.yml` for `mutmut==3.6.0` compatibility.
+
 ## Unreleased: Capability-aware execution and proportional governance remediation (December 5, 2026)
 
 - Add pure-domain capability-aware execution, model-evidence verification, instruction precedence, bounded failure classification, orchestration mode retention, and stage-specific delivery gate contracts (`orchestra_runtime/domain/execution/capability_execution.py`, `orchestra_runtime/domain/orchestration/capability_routing.py`, and `PreflightCapabilityInventoryProducer` in `orchestra_runtime/infrastructure/hosts/capability_inventory.py`).

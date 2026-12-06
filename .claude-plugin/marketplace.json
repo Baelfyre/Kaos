@@ -10,7 +10,7 @@
       "source": "./",
       "displayName": "Kontrolled Kaos",
       "description": "An AI-Assisted Development Framework with governed routing through Conductor and established specialist skills.",
-      "version": "1.12.1"
+      "version": "1.12.3"
     }
   ]
 }

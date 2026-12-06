@@ -1,6 +1,6 @@
 # Compatibility
 
-The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0), published November 14, 2026 at commit `e3a50245313dd3a80f1d4e25c5ead4ab429cd074`. The current source package is a **v1.12.1 maintenance candidate**, not a published v1.12.1 release. See [candidate scope](../releases/v1.12.1-maintenance-release-candidate.md).
+The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.1](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.1), at commit `e7e8d9ddff4f1147fbd5d4963b991124180d6b44`. The current source package is a **v1.12.3 maintenance candidate** (skipping v1.12.2 by owner choice), not yet a published v1.12.3 release. See [candidate scope](../releases/v1.12.3-maintenance-release-candidate.md).
 
 The candidate preserves existing host-maturity classifications and the default route-only MCP path. Its optional host-native Scribe bridge is **fail-closed and disabled** because repository-only read isolation has not been qualified. Neither the source bump nor CI tests establish a live Scribe execution receipt.
 
