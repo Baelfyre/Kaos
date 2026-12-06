@@ -40,3 +40,24 @@ The package contains `.codex/agents/`, `role-sources/` (including portable machi
 Use the standalone package in an isolated, explicitly trusted test workspace. Keep the generated role sources at their package-relative paths. Disable plugins and unrelated MCP servers for a controlled native-agent qualification. Use a persistent parent session: the tested CLI 0.172.0 ephemeral mode failed to load the parent rollout. Use the existing approved sandbox, model policy, and concurrency limits; never disable sandbox protection to make delegation work. Keep root instructions concise; load only the selected role and relevant references. Do not alter global instructions or trust unrelated projects as part of export.
 
 For governed work, the root must follow Conductor's routing contract before native dispatch. A named role registration does not authenticate authorization, prove governance clearance, or permit a child to exceed parent permissions. Specialists other than Conductor report re-entry needs instead of spawning other specialists. Apply the existing frozen contract and Arbiter gates before implementation; independent review remains required. The native package is a separately qualified execution path, not a replacement authority or an automatic production installation.
+
+## Optional deterministic coordination drafts
+
+For a bounded native-agent workflow, the host may serialize an explicitly decomposed initial Conductor plan with `adapters.codex.compile_coordination_draft.compile_graph` before requesting Tuner's semantic coordination review. This is an opt-in helper for the documented `tuner-protocol-v1` phase graph, not the runtime participant-based collaboration model, a new routing mechanism, or an installed agent. It is not invoked by the exporter or the default MCP path.
+
+```python
+from adapters.codex.compile_coordination_draft import compile_graph, digest
+
+# Host-provided plan and independently verified, task-scoped inventories.
+graph = compile_graph(
+    conductor_plan,
+    permitted_roles=verified_permitted_roles,
+    required_roles=required_task_roles,
+    known_sources=verified_source_paths,
+)
+graph_sha256 = digest(graph)
+```
+
+The plan has a session identifier, explicit steps (id, specialist, domain, ownership_scope, output_contract_type, source_references), sequence_edges and invalidation_edges using protocol section 7.2 field names. All steps are initially required and NOT_REQUESTED; input_contracts remain empty. Only a bounded initial graph is supported, not optional-node routing or later graph revision/reconciliation. The caller verifies the exact committed source, exported role roster, task scope, and source-reference inventory before calling. The helper rejects malformed fields, missing required roles, duplicate identifiers/output owners, unknown references, sequence cycles, isolated sequence nodes and overlapping invalidation triggers. Backward invalidation edges may form cycles. These checks do not establish semantic dependency completeness.
+
+Conductor retains decomposition and routing ownership. Tuner reviews the exact graph's ownership, semantics, and contradictions; domain specialists own their decisions. A digest is a content identity, not reviewer authentication. This helper deliberately has no review-acceptance API, does not resolve or consume governance receipts, and never produces READY/FROZEN, continuation, or implementation authority. Until a trusted host supplies independently authenticated, authorized, exact-state review evidence, no progression may rely on a model's review assertion. Existing specialist acceptance, owner freeze, Arbiter, independent validation, and authorization gates remain unchanged.
