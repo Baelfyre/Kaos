@@ -21,9 +21,9 @@ Kontrolled Kaos coordinates AI-assisted development across specialists for archi
 
 Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts and does not replace engineering judgment.
 
-**Development source:** package version `1.12.1` is a maintenance candidate. The latest independently published GitHub release remains `v1.12.0`; the source-version update alone is not publication. Experimental host-native Scribe remains disabled pending verified repository-only read isolation.
+**Development source:** package version `1.12.3` is a maintenance candidate (skipping `v1.12.2` by owner choice). The latest independently published GitHub release remains `v1.12.1`; the source-version update alone is not publication. No authenticated production runtime evidence provider exists yet (missing/unverified evidence fails closed), and experimental host-native Scribe and Dagger remain disabled.
 
-The [v1.12.1 release candidate](docs/releases/v1.12.1-maintenance-release-candidate.md) includes an opt-in UTM workflow. Its [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable this option automatically.
+The [v1.12.3 release candidate](docs/releases/v1.12.3-maintenance-release-candidate.md) adds trusted runtime evidence enforcement and opt-in Codex native specialist export/coordination helpers, alongside the opt-in UTM workflow from `v1.12.1`. Its [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable this option automatically.
 
 ## Quick start
 

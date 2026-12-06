@@ -1232,23 +1232,27 @@ class SpecialistRuntimeExecutor(RuntimeExecutor):
         *,
         coordination_session=None,
     ):
+        active_composition = self.active_composition
+        if active_composition is None:
+            raise RuntimeError("delegated specialist execution requires an active runtime composition")
+        active_metadata = dict(self.active_metadata or {})
         if self._execution_engine is None:
             return super().execute_delegated(
                 adapter,
                 prompt,
                 resolution,
-                metadata,
+                active_metadata,
                 coordination_session=coordination_session,
             )
         token = self._pending_execution.set(
-            _PendingExecutionInput(adapter, str(prompt), dict(metadata or {}))
+            _PendingExecutionInput(adapter, str(prompt), active_metadata)
         )
         try:
             return super().execute_delegated(
                 adapter,
                 prompt,
                 resolution,
-                metadata,
+                active_metadata,
                 coordination_session=coordination_session,
             )
         finally:
@@ -1268,8 +1272,21 @@ class SpecialistRuntimeExecutor(RuntimeExecutor):
                 "ENGINE_NOT_CONFIGURED",
             )
         try:
-            request = self._build_request(pending, adapter_name, decision, validation)
-            binding = self.composition.policy.binding_for(decision.command_name, decision.skill_slug)
+            active_composition = self.active_composition
+            if active_composition is None:
+                return RuntimeOperationResult(
+                    LifecycleState.FAILED,
+                    "active runtime composition was unavailable",
+                    "ACTIVE_RUNTIME_CONTEXT_MISSING",
+                )
+            active_metadata = self.active_metadata
+            active_pending = _PendingExecutionInput(
+                pending.adapter,
+                pending.prompt,
+                dict(active_metadata or {}),
+            )
+            request = self._build_request(active_pending, adapter_name, decision, validation)
+            binding = active_composition.policy.binding_for(decision.command_name, decision.skill_slug)
             contract = binding.operation_contract if binding is not None else None
             if contract is not None and contract.kind is OperationKind.DEFENSIVE_SECURITY_REVIEW:
                 return self._execute_read_only_review(request, contract)

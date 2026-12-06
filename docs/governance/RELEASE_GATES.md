@@ -94,3 +94,13 @@ Must include:
 
 Current enforcement is instruction-level governance. The Conductor must follow the governance gate before planning or routing work, but no runtime blocker exists yet. Runtime enforcement may be added later if CI checks, schema validation, or automated release gates become necessary.
 
+## Stage-Specific Delivery Gates (Draft CI vs Qualification)
+
+To prevent circular deadlocks between local candidate delivery and exact-head hosted CI (`orchestra_runtime/domain/orchestration/capability_routing.py`, `machine/governance/capability-aware-execution.v1.json`):
+
+1. **`PLAN` / `IMPLEMENT`**: Scoped planning, edits, and local tests under authorized execution routes.
+2. **`DEVELOPMENT_CANDIDATE`**: Clean worktree commit on a dedicated development branch after local exact-SHA tests and pre-push security/privacy checks pass.
+3. **`DRAFT_DELIVERY`**: Non-force push to a draft PR so hosted CI can run on the exact candidate SHA. Labeled unqualified until final checks complete; pre-push secrets/privacy/security blockers still fail closed.
+4. **`QUALIFICATION`**: Requires exact candidate SHA/tree match across local/UTM tests, hosted CI, independent substantive review (never author self-approval), and governance dispositions.
+5. **`PROTECTED_ACTION`**: Merge, release, deployment, and global plugin updates remain blocked until explicit Owner Gate G3 approval and exact-head revalidation.
+

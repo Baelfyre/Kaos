@@ -287,10 +287,11 @@ def test_app_server_rpc_deadline_includes_a_blocked_request_write(tmp_path):
                 {"large": "x" * (4 * 1024 * 1024)},
                 timeout=0.2,
             )
+        rpc_elapsed = time.monotonic() - started_at
     finally:
         client.stop()
 
-    assert time.monotonic() - started_at < 2
+    assert rpc_elapsed < 2
     assert "method=turn/start" in str(raised.value)
     assert "category=rpc_timeout" in str(raised.value)
 

@@ -10,7 +10,7 @@ A governance-first specialist orchestration framework that routes complex AI-ass
 Open-source developer tooling and AI orchestration framework
 
 ## Current Stage
-v1.12.1 is an unpublished maintenance source candidate pending exact-head validation and release approval. Kontrolled Kaos v1.12.0 remains the latest published GitHub source/plugin release (November 14, 2026), at commit `e3a50245313dd3a80f1d4e25c5ead4ab429cd074`. The v1.12.1 candidate includes publication-documentation alignment, Cloak responsive-layout guidance, and the source-integrated, fail-closed optional host-native Scribe bridge. The default Kaos route-only MCP path remains intact. Host-native Scribe remains disabled on Codex CLI 0.172.0 because repository-only readable-root isolation is not verified; no live Scribe execution receipt, global activation, or public v1.12.1 release is claimed. Historical v1.11.0 and earlier release records remain immutable.
+v1.12.3 is an owner-authorized maintenance source candidate (skipping v1.12.2 and superseding v1.13.0 by owner choice) pending exact-head validation, merge of PR #1019, and publication. Kontrolled Kaos v1.12.1 remains the latest published GitHub source/plugin release (commit `e7e8d9ddff4f1147fbd5d4963b991124180d6b44`, tag `adc89bbe4d327407d55384b5ba06fe904ed3b26b`). The v1.12.3 candidate includes trusted runtime evidence enforcement, per-call isolated child runtime context, opt-in Codex native specialist agent export and deterministic coordination draft compilation, byte-identical LF line-ending hygiene, and an isolated pytest==8.4.2 pin for mutmut 3.6.0 in mutation-confidence.yml. No authenticated production runtime evidence provider exists yet; missing/unverified evidence fails closed. Experimental Scribe and Dagger remain disabled, and no global plugin update or public v1.12.3 release is claimed until published.
 
 ## Primary Users
 Developers and maintainers who install Orchestra as a plugin, skill set, or runtime package inside supported or scaffold-only coding hosts.
@@ -58,7 +58,7 @@ The Orchestra Prime Directive is the stable constitutional boundary for developm
 - `python scripts/governance_check.py --strict` must pass.
 - The documentation-impact contract must pass and require the correct human/machine surfaces for the actual changed scope.
 - Prime Directive, Feature Admission, Candidate Maturity/Feature Freeze, autonomy lifecycle integration, qualification/evaluation/audit, recovery/retirement, and merge-readiness contract validators must pass when those surfaces are present or changed.
-- The v1.12.1 source candidate's package-version surfaces and `machine/hosts/update-contract.v1.json#/package_version` use `1.12.1`; this does not change the published v1.12.0 release identity at commit `e3a50245313dd3a80f1d4e25c5ead4ab429cd074` or grant host installation/activation.
+- The v1.12.3 source candidate's package-version surfaces and `machine/hosts/update-contract.v1.json#/package_version` use `1.12.3`; this does not change the published v1.12.1 release identity at commit `e7e8d9ddff4f1147fbd5d4963b991124180d6b44` or grant host installation/activation.
 - Required Analysis Compatibility must execute real exact-head CodeQL successfully before its compatibility status surface is accepted.
 - Native Windows, Ubuntu, and macOS validation must pass on the exact candidate where required by repository policy.
 - Release-candidate mutation-confidence and Cosmic Ray evidence must be fresh where repository policy triggers them.

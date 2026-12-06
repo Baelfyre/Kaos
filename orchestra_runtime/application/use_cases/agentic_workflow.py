@@ -15,7 +15,30 @@ from ...domain.adaptive.agentic_workflow import (
     _resolve_assurance_requirement_union,
 )
 from ...domain.adaptive.intake import _reconcile_task_profile_claim
+from ...domain.execution.capability_execution import (
+    CapabilityAvailabilityState,
+    InMemoryEvidenceReplayGuard,
+    ModelEvidence,
+    ModelInstructionCandidate,
+    ModelVerificationStatus,
+    ScopedOwnerException,
+    resolve_model_instruction_precedence,
+    TrustedRuntimeEvidence,
+    TrustedRuntimeEvidencePort,
+    verify_trusted_runtime_evidence,
+)
+from ...domain.orchestration.capability_routing import (
+    ExecutionStage,
+    OrchestrationModeState,
+    evaluate_stage_gate,
+    resolve_orchestration_mode,
+    select_capability_aware_route,
+    should_refresh_capabilities,
+)
 from ...domain.orchestration.execution_efficiency import validate_execution_budget
+
+
+_TRUSTED_RUNTIME_EVIDENCE_REPLAY_GUARD = InMemoryEvidenceReplayGuard()
 
 
 def _validate_registry(
@@ -36,6 +59,201 @@ def _validate_registry(
         )
 
 
+def _build_capability_execution_plan(
+    *,
+    required_specialists: tuple[str, ...],
+    capability_context: Mapping[str, Any],
+    trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
+) -> dict[str, Any]:
+    evaluated_at = str(capability_context.get("evaluated_at") or "2026-12-05T00:00:00Z")
+    task_id = str(capability_context.get("task_id") or "awf-task")
+    stage_raw = capability_context.get("stage", ExecutionStage.IMPLEMENT.value)
+    stage = stage_raw if isinstance(stage_raw, ExecutionStage) else ExecutionStage(str(stage_raw))
+
+    expected_evidence = {
+        "run_id": capability_context.get("run_id"),
+        "invocation_id": capability_context.get("invocation_id"),
+        "candidate_sha": capability_context.get("candidate_sha"),
+        "candidate_tree": capability_context.get("candidate_tree"),
+        "operation": capability_context.get("operation"),
+        "stage": stage.value,
+    }
+    trusted_evidence: TrustedRuntimeEvidence | None = None
+    evidence_verified = False
+    if trusted_evidence_port is not None and all(
+        isinstance(value, str) and value.strip() for value in expected_evidence.values()
+    ):
+        try:
+            trusted_evidence = trusted_evidence_port.resolve_evidence(**expected_evidence)
+            evidence_verified, _ = verify_trusted_runtime_evidence(
+                trusted_evidence,
+                expected_run_id=expected_evidence["run_id"],
+                expected_invocation_id=expected_evidence["invocation_id"],
+                expected_candidate_sha=expected_evidence["candidate_sha"],
+                expected_candidate_tree=expected_evidence["candidate_tree"],
+                expected_operation=expected_evidence["operation"],
+                expected_stage=expected_evidence["stage"],
+                evaluated_at=evaluated_at,
+                replay_guard=_TRUSTED_RUNTIME_EVIDENCE_REPLAY_GUARD,
+            )
+        except Exception:
+            trusted_evidence = None
+            evidence_verified = False
+    trusted_facts: Mapping[str, Any] = (
+        trusted_evidence.stage_gate_facts
+        if evidence_verified and trusted_evidence is not None
+        else {}
+    )
+
+    mode_state = capability_context.get("mode_state")
+    if not isinstance(mode_state, OrchestrationModeState):
+        mode_state = OrchestrationModeState(
+            selected_mode=capability_context.get("established_mode"),
+            concurrency_cap=capability_context.get("concurrency_cap"),
+            established=bool(capability_context.get("established_mode")),
+            prompt_count=int(capability_context.get("mode_prompt_count", 0)),
+        )
+    mode_resolution = resolve_orchestration_mode(
+        mode_state,
+        requested_mode=capability_context.get("requested_mode"),
+        requested_cap=capability_context.get("requested_cap"),
+    )
+
+    refresh_needed = should_refresh_capabilities(
+        snapshot_available=bool(capability_context.get("snapshot_available", False)),
+        trigger=capability_context.get("discovery_trigger"),
+        cached_observations=capability_context.get("cached_observations", ()),
+        current_identities=capability_context.get("current_identities", ()),
+        evaluated_at=evaluated_at,
+    )
+
+    candidates_raw = capability_context.get("model_candidates", ())
+    candidates = tuple(
+        c if isinstance(c, ModelInstructionCandidate) else ModelInstructionCandidate(**c)
+        for c in candidates_raw
+    )
+    precedence = resolve_model_instruction_precedence(candidates)
+
+    model_evidence = (
+        trusted_evidence.model_evidence
+        if evidence_verified and trusted_evidence is not None
+        else None
+    )
+    if not isinstance(model_evidence, ModelEvidence):
+        model_evidence = ModelEvidence(verification_status=ModelVerificationStatus.NOT_OBSERVABLE)
+
+    exception = trusted_facts.get("owner_exception")
+    if isinstance(exception, Mapping):
+        exception = ScopedOwnerException(**exception)
+    if not isinstance(exception, ScopedOwnerException):
+        exception = None
+
+    availability_map: Mapping[str, Any] = (
+        trusted_evidence.specialist_availability
+        if evidence_verified and trusted_evidence is not None
+        else {}
+    )
+    equivalent_map = trusted_facts.get("equivalent_executors", {})
+    root_map = trusted_facts.get("authorized_direct_roots", {})
+    if not isinstance(equivalent_map, Mapping):
+        equivalent_map = {}
+    if not isinstance(root_map, Mapping):
+        root_map = {}
+    route_only_raw = trusted_facts.get("route_only_specialists", ())
+    route_only_set = (
+        set(route_only_raw)
+        if isinstance(route_only_raw, (list, tuple, set, frozenset))
+        else set()
+    )
+    review_roles_raw = trusted_facts.get("independent_review_roles", ())
+    review_roles = (
+        set(review_roles_raw)
+        if isinstance(review_roles_raw, (list, tuple, set, frozenset))
+        else set()
+    )
+    impl_author = trusted_facts.get("implementation_author")
+    higher_restriction_raw = trusted_facts.get("higher_priority_restriction")
+    higher_restriction = higher_restriction_raw if isinstance(higher_restriction_raw, str) else None
+
+    routes: dict[str, dict[str, Any]] = {}
+    for role in required_specialists:
+        avail_raw = availability_map.get(role, CapabilityAvailabilityState.UNKNOWN)
+        avail = (
+            avail_raw
+            if isinstance(avail_raw, CapabilityAvailabilityState)
+            else CapabilityAvailabilityState(str(avail_raw))
+        )
+        decision = select_capability_aware_route(
+            accountable_role=role,
+            task_id=task_id,
+            stage=stage,
+            preferred_availability=avail,
+            model_evidence=model_evidence,
+            evaluated_at=evaluated_at,
+            equivalent_executor=equivalent_map.get(role),
+            authorized_direct_root=root_map.get(role),
+            implementation_author=impl_author,
+            requires_independent_review=role in review_roles,
+            route_only_surface=role in route_only_set,
+            exception=exception,
+            higher_priority_restriction=higher_restriction,
+        )
+        routes[role] = {
+            "conductor_dispatched": decision.conductor_dispatched,
+            "accountable_role": decision.accountable_role,
+            "actual_executor": decision.actual_executor,
+            "route_kind": decision.route_kind.value,
+            "status": decision.status.value,
+            "fallback_reason": decision.fallback_reason,
+            "blocking_gate": decision.blocking_gate,
+            "next_eligible_action": decision.next_eligible_action,
+        }
+
+    stage_gate = None
+    if capability_context.get("candidate_sha"):
+        gate_candidate_sha = (
+            trusted_evidence.candidate_sha
+            if evidence_verified and trusted_evidence is not None
+            else str(capability_context["candidate_sha"])
+        )
+        gate_eval = evaluate_stage_gate(
+            stage=stage,
+            candidate_sha=gate_candidate_sha,
+            worktree_clean=trusted_facts.get("worktree_clean") is True,
+            pre_push_security_passed=trusted_facts.get("pre_push_security_passed") is True,
+            local_tests_passed=trusted_facts.get("local_tests_passed") is True,
+            local_tests_sha=trusted_facts.get("local_tests_sha"),
+            hosted_ci_passed=trusted_facts.get("hosted_ci_passed") is True,
+            hosted_ci_sha=trusted_facts.get("hosted_ci_sha"),
+            independent_review_passed=trusted_facts.get("independent_review_passed") is True,
+            independent_review_sha=trusted_facts.get("independent_review_sha"),
+            non_force_push_authorized=trusted_facts.get("non_force_push_authorized") is True,
+            owner_protected_approval=trusted_facts.get("owner_protected_approval") is True,
+        )
+        stage_gate = {
+            "stage": gate_eval.stage.value,
+            "allowed": gate_eval.allowed,
+            "qualified": gate_eval.qualified,
+            "candidate_sha": gate_eval.candidate_sha,
+            "blocking_gates": list(gate_eval.blocking_gates),
+            "next_eligible_action": gate_eval.next_eligible_action,
+        }
+
+    return {
+        "mode_resolution": {
+            "action": mode_resolution.action,
+            "mode": mode_resolution.mode,
+            "concurrency_cap": mode_resolution.concurrency_cap,
+            "retained": mode_resolution.retained,
+            "reason_code": mode_resolution.reason_code,
+        },
+        "capability_refresh_needed": refresh_needed,
+        "model_precedence_status": precedence.status,
+        "routes": routes,
+        "stage_gate": stage_gate,
+    }
+
+
 def _plan(
     *,
     task: TaskProfile,
@@ -46,6 +264,8 @@ def _plan(
     matched_signals: Iterable[dict[str, object]] = (),
     derivation_reasons: Iterable[str] = (),
     risk_reconciliation: Mapping[str, object] | None = None,
+    capability_context: Mapping[str, Any] | None = None,
+    trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     authorities = parse_authority_view(specialist_authority_view)
     budget = validate_execution_budget(execution_budget)
@@ -122,6 +342,17 @@ def _plan(
             "task_profile_source": source,
         },
         "authority_rule": "WORKFLOW_TOPOLOGY_CHANGE != AUTHORITY_EXPANSION",
+        **(
+            {
+                "capability_execution_plan": _build_capability_execution_plan(
+                    required_specialists=profile.required_specialists,
+                    capability_context=capability_context,
+                    trusted_evidence_port=trusted_evidence_port,
+                )
+            }
+            if capability_context is not None
+            else {}
+        ),
     }
 
 
@@ -131,6 +362,8 @@ def plan_agentic_workflow(
     specialist_authority_view: Mapping[str, Any],
     specialist_registry: Mapping[str, Any],
     execution_budget: Mapping[str, Any],
+    capability_context: Mapping[str, Any] | None = None,
+    trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     """Build an execution-effective topology from an explicit structured TaskProfile."""
 
@@ -142,6 +375,8 @@ def plan_agentic_workflow(
         execution_budget=execution_budget,
         source="STRUCTURED_TASK_PROFILE",
         derivation_reasons=("STRUCTURED_TASK_PROFILE_ACCEPTED",),
+        capability_context=capability_context,
+        trusted_evidence_port=trusted_evidence_port,
     )
 
 
@@ -155,6 +390,8 @@ def plan_agentic_workflow_from_intake(
     specialist_registry: Mapping[str, Any],
     execution_budget: Mapping[str, Any],
     task_profile_claim: Mapping[str, Any] | None = None,
+    capability_context: Mapping[str, Any] | None = None,
+    trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     """Derive a TaskProfile from ordinary intake and build the authority-safe topology."""
 
@@ -198,6 +435,8 @@ def plan_agentic_workflow_from_intake(
         matched_signals=(item.to_dict() for item in derivation.matched_signals),
         derivation_reasons=reasons,
         risk_reconciliation=risk_reconciliation,
+        capability_context=capability_context,
+        trusted_evidence_port=trusted_evidence_port,
     )
 
 

@@ -19,7 +19,7 @@ from orchestra_runtime.host_updates import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-CURRENT_VERSION = "1.12.1"
+CURRENT_VERSION = "1.12.3"
 
 
 def _canonical_contract() -> dict[str, object]:

@@ -728,6 +728,12 @@ def _compatibility_bindings() -> tuple[RuntimePolicyBinding, ...]:
     ), key=lambda item: (item.command_name, item.skill_slug)))
 
 
+from contextvars import ContextVar
+
+
+_ACTIVE_RUNTIME_EXECUTIONS = ContextVar("active_runtime_executions", default=())
+
+
 @dataclass(frozen=True, slots=True)
 class RuntimeComposition:
     mode: AuthorityMode
@@ -742,6 +748,7 @@ class RuntimeComposition:
     audit_logger: AuditLogger
     policy: RuntimeExecutionPolicy
     delegation_decision_id: str | None = None
+    trusted_evidence_verifier: object | None = None
 
     def __post_init__(self) -> None:
         try:
@@ -1119,7 +1126,44 @@ class RuntimeExecutor(IRuntimeExecutor):
             coordination_session,
         )
 
+    @property
+    def active_composition(self) -> RuntimeComposition | None:
+        for executor, composition, _ in reversed(_ACTIVE_RUNTIME_EXECUTIONS.get()):
+            if executor is self:
+                return composition
+        return None
+
+    @property
+    def active_metadata(self) -> dict | None:
+        for executor, _, metadata in reversed(_ACTIVE_RUNTIME_EXECUTIONS.get()):
+            if executor is self:
+                return metadata
+        return None
+
     def _execute(
+        self,
+        adapter: IIDEAdapter,
+        prompt: str,
+        metadata: dict | None,
+        composition: RuntimeComposition,
+        initial_event_ids: tuple[str, ...],
+        coordination_session: CollaborationSession | None,
+    ) -> ExecutionResult:
+        active = _ACTIVE_RUNTIME_EXECUTIONS.get()
+        token = _ACTIVE_RUNTIME_EXECUTIONS.set(active + ((self, composition, metadata),))
+        try:
+            return self._execute_inner(
+                adapter,
+                prompt,
+                metadata,
+                composition,
+                initial_event_ids,
+                coordination_session,
+            )
+        finally:
+            _ACTIVE_RUNTIME_EXECUTIONS.reset(token)
+
+    def _execute_inner(
         self,
         adapter: IIDEAdapter,
         prompt: str,
@@ -1312,6 +1356,42 @@ class RuntimeExecutor(IRuntimeExecutor):
             (authority_event.event_id, capability_event.event_id),
         )
         snapshot = self._transition(composition, snapshot, activation, event_ids)
+
+        verifier = composition.trusted_evidence_verifier
+        if verifier is not None:
+            try:
+                verification = verifier(
+                    composition=composition,
+                    decision=decision,
+                    metadata=metadata,
+                )
+                verified = verification is True or (
+                    isinstance(verification, ValidationResult) and verification.allowed
+                )
+            except Exception:
+                verified = False
+            if not verified:
+                validation = ValidationResult(
+                    False,
+                    "TRUSTED_EVIDENCE_VERIFICATION_DENIED",
+                    ("trusted evidence verification failed",),
+                    validation.evaluated_rules,
+                )
+                output = self._build_output(adapter.adapter_name, decision, validation)
+                return self._block(
+                    adapter.adapter_name,
+                    command,
+                    decision,
+                    validation,
+                    output,
+                    context,
+                    composition,
+                    snapshot,
+                    event_ids,
+                    authority_decision.decision_id,
+                    capability_decision.decision_id,
+                    "TRUSTED_EVIDENCE_VERIFICATION_DENIED",
+                )
 
         try:
             operation_result = self._operation(adapter.adapter_name, decision, validation)

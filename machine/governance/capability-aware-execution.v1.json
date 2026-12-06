@@ -1,0 +1,59 @@
+{
+  "schema_version": "orchestra.capability-aware-execution.v1",
+  "policy_role": "capability_aware_execution_and_stage_gates",
+  "g1_approved_date": "2026-12-05",
+  "base_policy_ref": "machine/governance/policy.v1.json",
+  "runtime_modules": [
+    "orchestra_runtime/domain/execution/capability_execution.py",
+    "orchestra_runtime/domain/orchestration/capability_routing.py",
+    "orchestra_runtime/infrastructure/hosts/capability_inventory.py"
+  ],
+  "capability_discovery": {
+    "preflight_required": true,
+    "refresh_policy": "ONLY_ON_NEW_EVIDENCE_OR_CHANGED_CIRCUMSTANCES",
+    "default_route_only_preserved": true,
+    "experimental_host_native_default": false
+  },
+  "orchestration_mode": {
+    "retain_established_mode": true,
+    "prompt_when_missing": "PROMPT_ONCE",
+    "preserve_concurrency_caps": true
+  },
+  "model_evidence": {
+    "authority_precedence": [
+      "PROTECTED_GOVERNANCE",
+      "SECURITY_HOST_BOUNDARY",
+      "OWNER_TASK",
+      "REPO_LOCAL_POLICY",
+      "HOST_USER_DEFAULT"
+    ],
+    "same_level_conflict": "POLICY_CONFLICT_FAIL_CLOSED",
+    "preferred_unverified": "ALLOW_ELIGIBLE_ROUTE_WITH_UNVERIFIED_STATUS",
+    "mandatory_unverified_or_mismatch": "BLOCK_UNLESS_VALID_SCOPED_OWNER_EXCEPTION"
+  },
+  "fallback_rules": {
+    "conductor_sole_dispatcher": true,
+    "record_accountable_role_and_actual_executor": true,
+    "route_only_not_required_is_execution_completion": false,
+    "independent_reviewer_self_approval_allowed": false,
+    "transient_max_retries": 1,
+    "deterministic_max_retries": 0
+  },
+  "stage_gates": [
+    "PLAN",
+    "IMPLEMENT",
+    "DEVELOPMENT_CANDIDATE",
+    "DRAFT_DELIVERY",
+    "QUALIFICATION",
+    "PROTECTED_ACTION"
+  ],
+  "protected_actions": {
+    "owner_g3_required": [
+      "merge",
+      "release",
+      "deployment",
+      "global_plugin_update",
+      "security_exception"
+    ]
+  }
+}

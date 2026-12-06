@@ -1,7 +1,7 @@
 {
   "name": "orchestra-zed-scaffold",
   "displayName": "Kontrolled Kaos Zed Scaffold",
-  "version": "1.12.1",
+  "version": "1.12.3",
   "private": true,
   "description": "Scaffold-only Zed packaging manifest for Kontrolled Kaos runtime adapter integration.",
   "orchestra": {
