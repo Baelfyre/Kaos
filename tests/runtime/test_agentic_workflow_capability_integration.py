@@ -26,6 +26,7 @@ from orchestra_runtime.domain.execution.capability_execution import (
     TrustedRuntimeEvidence,
     verify_trusted_runtime_evidence,
 )
+from orchestra_runtime.domain.orchestration.capability_routing import OrchestrationModeState
 from orchestra_runtime.infrastructure.machine.agentic_workflow import (
     load_agentic_workflow_contracts,
 )
@@ -34,7 +35,8 @@ from orchestra_runtime.infrastructure.machine.execution_efficiency import (
 )
 from orchestra_runtime.lifecycle import LifecycleState
 from orchestra_runtime.machine_contracts import load_specialist_registry
-from orchestra_runtime.services import RuntimeOperationResult
+from orchestra_runtime.models import RouteDecision, ValidationResult
+from orchestra_runtime.services import RuntimeOperationResult, _ACTIVE_RUNTIME_EXECUTIONS
 from orchestra_runtime.specialist_execution import SpecialistRuntimeExecutor
 from tests.runtime.test_runtime_delegated_execution import (
     build_delegation_environment,
@@ -428,6 +430,94 @@ def test_raw_spoofed_capability_context_fails_closed() -> None:
     assert cap_plan["routes"]["ponytail"]["status"] == "BLOCKED_CAPABILITY"
     assert cap_plan["routes"]["ponytail"]["actual_executor"] is None
     assert cap_plan["stage_gate"]["allowed"] is False
+
+
+def test_trusted_runtime_evidence_validation_type_and_missing_branches() -> None:
+    valid_values = {
+        "run_id": "run-evidence",
+        "invocation_id": "invocation-evidence",
+        "candidate_sha": SHA_A,
+        "candidate_tree": TREE_A,
+        "operation": "PLAN_AGENTIC_WORKFLOW",
+        "stage": "IMPLEMENT",
+        "attestation_source": "TRUSTED_RUNTIME",
+        "observed_at": "2026-12-05T14:00:00Z",
+        "expires_at": "2026-12-05T15:00:00Z",
+        "receipt_digest_sha256": "0" * 64,
+        "specialist_availability": {"ponytail": "VERIFIED_AVAILABLE"},
+    }
+    with pytest.raises(TypeError):
+        TrustedRuntimeEvidence(**{**valid_values, "specialist_availability": "not-a-mapping"})
+    with pytest.raises(TypeError):
+        TrustedRuntimeEvidence(**{**valid_values, "model_evidence": "not-model-evidence"})
+    with pytest.raises(TypeError):
+        TrustedRuntimeEvidence(**{**valid_values, "stage_gate_facts": "not-a-mapping"})
+
+    assert _verify(None, evaluated_at="2026-12-05T14:30:00Z") == (
+        False,
+        "TRUSTED_RUNTIME_EVIDENCE_MISSING",
+    )
+    assert _verify("bad", evaluated_at="2026-12-05T14:30:00Z") == (
+        False,
+        "TRUSTED_RUNTIME_EVIDENCE_INVALID",
+    )
+
+
+def test_agentic_workflow_and_runtime_executor_edge_branches() -> None:
+    contracts, registry, budget = _contracts()
+    plan_agentic_workflow(
+        task_profile=_task(authority_domains=["IMPLEMENTATION"], implementation_required=True),
+        specialist_authority_view=contracts["authority_view"],
+        specialist_registry=registry,
+        execution_budget=budget,
+        capability_context={
+            **_bound_context("awf-edge-mode", "IMPLEMENT"),
+            "mode_state": OrchestrationModeState(
+                selected_mode="DELEGATED",
+                concurrency_cap=1,
+                established=True,
+                prompt_count=0,
+            ),
+        },
+        trusted_evidence_port=_VerifiedAvailabilityEvidencePort(
+            stage_gate_facts={
+                "equivalent_executors": "not-a-mapping",
+                "authorized_direct_roots": "not-a-mapping",
+            },
+        ),
+    )
+
+    environment = build_delegation_environment()
+    assert environment.executor.active_composition is None
+    assert environment.executor.active_metadata is None
+    active = _ACTIVE_RUNTIME_EXECUTIONS.get()
+    token = _ACTIVE_RUNTIME_EXECUTIONS.set(
+        (*active, (object(), environment.composition, {}))
+    )
+    try:
+        assert environment.executor.active_composition is None
+        assert environment.executor.active_metadata is None
+    finally:
+        _ACTIVE_RUNTIME_EXECUTIONS.reset(token)
+
+    executor = SpecialistRuntimeExecutor(
+        environment.executor._skill_registry,
+        environment.executor._router,
+        environment.executor._governance,
+        environment.executor._context_assembler,
+        environment.composition,
+    )
+    executor._execution_engine = object()
+    pending_token = executor._pending_execution.set(object())
+    try:
+        result = executor._execute_specialist(
+            "codex",
+            RouteDecision("security-check", "cipher", True, "test"),
+            ValidationResult(True, "VALIDATED", (), ()),
+        )
+    finally:
+        executor._pending_execution.reset(pending_token)
+    assert result.reason_code == "ACTIVE_RUNTIME_CONTEXT_MISSING"
 
 
 def test_runtime_executor_denies_unverified_evidence_before_operation() -> None:
