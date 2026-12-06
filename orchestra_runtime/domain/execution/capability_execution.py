@@ -5,10 +5,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import json
+from dataclasses import dataclass, field as dataclass_field, fields, is_dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Iterable
+from threading import Lock
+from types import MappingProxyType
+from typing import Iterable, Mapping, Protocol
 
 from ...shared.canonicalization import (
     normalize_sha256,
@@ -38,6 +42,21 @@ PROHIBITED_EXCEPTION_ACTIONS = frozenset(
 )
 
 _SELF_REPORTED_ATTESTATION_SOURCES = frozenset({"self_report", "self_reported", "unverified_self"})
+TRUSTED_RUNTIME_ATTESTATION_SOURCES = frozenset(
+    {"trusted_runtime", "trusted_host_adapter", "runtime_composition"}
+)
+
+
+def _json_serializable(value: object) -> object:
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: _json_serializable(getattr(value, item.name)) for item in fields(value)}
+    if isinstance(value, Enum):
+        return _json_serializable(value.value)
+    if isinstance(value, Mapping):
+        return {str(key): _json_serializable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_json_serializable(item) for item in value]
+    return value
 
 
 class CapabilityAvailabilityState(str, Enum):
@@ -191,6 +210,152 @@ class ModelEvidence:
             "requirement_kind": self.requirement_kind.value,
             "verification_status": self.verification_status.value,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class TrustedRuntimeEvidence:
+    run_id: str
+    invocation_id: str
+    candidate_sha: str
+    candidate_tree: str
+    operation: str
+    stage: str
+    attestation_source: str
+    observed_at: str
+    expires_at: str
+    receipt_digest_sha256: str
+    specialist_availability: Mapping[str, CapabilityAvailabilityState] = dataclass_field(default_factory=dict)
+    model_evidence: ModelEvidence | None = None
+    stage_gate_facts: Mapping[str, object] = dataclass_field(default_factory=dict)
+
+    def compute_receipt_digest(self) -> str:
+        payload = {
+            item.name: _json_serializable(getattr(self, item.name))
+            for item in fields(self)
+            if item.name != "receipt_digest_sha256"
+        }
+        canonical_json = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+        return hashlib.sha256(canonical_json).hexdigest()
+
+    def __post_init__(self) -> None:
+        for field_name in (
+            "run_id",
+            "invocation_id",
+            "candidate_sha",
+            "candidate_tree",
+            "operation",
+            "stage",
+            "attestation_source",
+        ):
+            object.__setattr__(self, field_name, _nonempty(getattr(self, field_name), field_name))
+        object.__setattr__(self, "observed_at", normalize_timestamp(self.observed_at, "observed_at"))
+        object.__setattr__(self, "expires_at", normalize_timestamp(self.expires_at, "expires_at"))
+        object.__setattr__(
+            self,
+            "receipt_digest_sha256",
+            normalize_sha256(self.receipt_digest_sha256, "receipt_digest_sha256"),
+        )
+        if not isinstance(self.specialist_availability, Mapping):
+            raise TypeError("specialist_availability must be a mapping")
+        availability = {
+            _nonempty(role, "specialist_availability role"):
+            (state if isinstance(state, CapabilityAvailabilityState) else CapabilityAvailabilityState(str(state)))
+            for role, state in self.specialist_availability.items()
+        }
+        if self.model_evidence is not None and not isinstance(self.model_evidence, ModelEvidence):
+            raise TypeError("model_evidence must be ModelEvidence or None")
+        if not isinstance(self.stage_gate_facts, Mapping):
+            raise TypeError("stage_gate_facts must be a mapping")
+        object.__setattr__(self, "specialist_availability", MappingProxyType(availability))
+        object.__setattr__(self, "stage_gate_facts", MappingProxyType(dict(self.stage_gate_facts)))
+
+
+class TrustedRuntimeEvidencePort(Protocol):
+    def resolve_evidence(
+        self,
+        *,
+        run_id: str,
+        invocation_id: str,
+        candidate_sha: str,
+        candidate_tree: str,
+        operation: str,
+        stage: str,
+    ) -> TrustedRuntimeEvidence | None: ...
+
+
+class InMemoryEvidenceReplayGuard:
+    """Thread-safe in-memory single-use receipt guard scoped by run and invocation."""
+
+    def __init__(self) -> None:
+        self._consumed: set[tuple[str, str, str]] = set()
+        self._lock = Lock()
+
+    def consume(self, run_id: str, invocation_id: str, receipt_digest_sha256: str) -> bool:
+        key = (
+            _nonempty(run_id, "run_id"),
+            _nonempty(invocation_id, "invocation_id"),
+            normalize_sha256(receipt_digest_sha256, "receipt_digest_sha256"),
+        )
+        with self._lock:
+            if key in self._consumed:
+                return False
+            self._consumed.add(key)
+            return True
+
+
+def verify_trusted_runtime_evidence(
+    evidence: TrustedRuntimeEvidence | None,
+    *,
+    expected_run_id: str,
+    expected_invocation_id: str,
+    expected_candidate_sha: str,
+    expected_candidate_tree: str,
+    expected_operation: str,
+    expected_stage: str,
+    evaluated_at: str,
+    replay_guard: InMemoryEvidenceReplayGuard | None = None,
+) -> tuple[bool, str]:
+    """Verify identity-bound, unexpired runtime evidence and consume its receipt."""
+    if evidence is None:
+        return False, "TRUSTED_RUNTIME_EVIDENCE_MISSING"
+    if not isinstance(evidence, TrustedRuntimeEvidence):
+        return False, "TRUSTED_RUNTIME_EVIDENCE_INVALID"
+    try:
+        expected = {
+            "run_id": _nonempty(expected_run_id, "expected_run_id"),
+            "invocation_id": _nonempty(expected_invocation_id, "expected_invocation_id"),
+            "candidate_sha": _nonempty(expected_candidate_sha, "expected_candidate_sha"),
+            "candidate_tree": _nonempty(expected_candidate_tree, "expected_candidate_tree"),
+            "operation": _nonempty(expected_operation, "expected_operation"),
+            "stage": _nonempty(expected_stage, "expected_stage"),
+        }
+        for field_name, expected_value in expected.items():
+            if getattr(evidence, field_name) != expected_value:
+                return False, f"TRUSTED_RUNTIME_EVIDENCE_{field_name.upper()}_MISMATCH"
+        if evidence.attestation_source.lower() in _SELF_REPORTED_ATTESTATION_SOURCES:
+            return False, "TRUSTED_RUNTIME_EVIDENCE_SELF_REPORTED"
+        if evidence.attestation_source.lower() not in TRUSTED_RUNTIME_ATTESTATION_SOURCES:
+            return False, "TRUSTED_RUNTIME_EVIDENCE_UNTRUSTED_SOURCE"
+        if evidence.receipt_digest_sha256 != evidence.compute_receipt_digest():
+            return False, "TRUSTED_RUNTIME_EVIDENCE_DIGEST_MISMATCH"
+        expires_at = normalize_timestamp(evidence.expires_at, "expires_at")
+        now = normalize_timestamp(evaluated_at, "evaluated_at")
+        if expires_at <= now:
+            return False, "TRUSTED_RUNTIME_EVIDENCE_EXPIRED"
+        if replay_guard is not None and not replay_guard.consume(
+            evidence.run_id,
+            evidence.invocation_id,
+            evidence.receipt_digest_sha256,
+        ):
+            return False, "TRUSTED_RUNTIME_EVIDENCE_REPLAYED"
+    except (TypeError, ValueError):
+        return False, "TRUSTED_RUNTIME_EVIDENCE_INVALID"
+    return True, "TRUSTED_RUNTIME_EVIDENCE_VERIFIED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -414,6 +579,7 @@ __all__ = [
     "BoundedFailureDecision",
     "CapabilityAvailabilityState",
     "FailureClassification",
+    "InMemoryEvidenceReplayGuard",
     "InstructionAuthorityLevel",
     "ModelEvidence",
     "ModelInstructionCandidate",
@@ -423,8 +589,11 @@ __all__ = [
     "PROHIBITED_EXCEPTION_ACTIONS",
     "PrecedenceResolution",
     "ScopedOwnerException",
+    "TrustedRuntimeEvidence",
+    "TrustedRuntimeEvidencePort",
     "availability_from_inventory",
     "classify_and_bound_failure",
     "evaluate_model_policy",
     "resolve_model_instruction_precedence",
+    "verify_trusted_runtime_evidence",
 ]

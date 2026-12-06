@@ -644,7 +644,7 @@
         "orchestra_runtime/mcp_transport.py"
       ],
       "validation_surface": "tests/runtime/test_capability_aware_execution.py",
-      "production_integration": "MCP tools/call results carry io.orchestra/executionReceipt metadata; Conductor/AWF routing selection is not changed",
+      "production_integration": "MCP tools/call results carry io.orchestra/executionReceipt metadata; plan_agentic_workflow and plan_agentic_workflow_from_intake enforce capability_execution_plan when capability_context is supplied",
       "default_route_only_preserved": true,
       "experimental_host_native_default": false,
       "authority_note": "Receipt metadata, ROUTE_ACKNOWLEDGED, NOT_REQUIRED, or EXECUTED_WITH_EVIDENCE never grant review, governance clearance, merge, release, deployment, or global installation authority."
