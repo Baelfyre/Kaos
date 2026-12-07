@@ -258,6 +258,30 @@ def test_simulated_post_merge_direct_main_with_v2_manifest_verifies_and_rejects_
     with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_DRIFT:skills/arbiter/SKILL.md"):
         v2_runner.verify_frozen_identities()
 
+    # Forged V2 delta / semantic drift on post-merge main fails closed
+    def forged_v2_semantic_json(revision: str, relative_path: str) -> dict:
+        payload = sim_load_git_json(revision, relative_path)
+        if revision == post_merge_sha and relative_path == "machine/ui/uix9-live-guidance-manifest.v2.json":
+            payload["authorized_revision_delta"][0]["revision_identity"] = "FORGED_DELTA_IDENTITY"
+            for item in payload["materials"]:
+                if item["path"] == "skills/arbiter/SKILL.md":
+                    item["revision_identity"] = "FORGED_DELTA_IDENTITY"
+        return payload
+
+    monkeypatch.setattr(v2_runner, "load_git_json", forged_v2_semantic_json)
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_SEMANTIC_DRIFT:unauthorized live V2 delta revision"):
+        v2_runner.verify_frozen_identities()
+
+    # Missing v2.json when post-merge Arbiter is revised must fail closed (no permissive downgrade to v1)
+    monkeypatch.setattr(v2_runner, "load_git_json", sim_load_git_json)
+    monkeypatch.setattr(
+        v2_runner,
+        "git_check",
+        lambda *args: False if args == ("cat-file", "-e", f"{post_merge_sha}:machine/ui/uix9-live-guidance-manifest.v2.json") else sim_git_check(*args),
+    )
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_DRIFT:skills/arbiter/SKILL.md"):
+        v2_runner.verify_frozen_identities()
+
 
 def test_canonical_preparation_drift_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(v2_runner, "canonical_fixture_digest", lambda _revision: "0" * 64)

@@ -121,6 +121,142 @@ def test_candidate_manifest_rejects_duplicates_aggregate_drift_and_inherited_app
         evidence._candidate_context(tmp_path, "inherited.json")
 
 
+def _recompute_v2_digest(manifest: dict) -> str:
+    return evidence._records_digest([
+        {
+            "path": item["path"],
+            "sha256": item["canonical_blob_digest"],
+            "role": item["role"],
+            "revision_identity": item["revision_identity"],
+        }
+        for item in manifest["materials"]
+    ])
+
+
+def test_live_v2_semantic_contract_rejects_tampering_and_forged_deltas(candidate_repo: Path) -> None:
+    base_v2 = json.loads((ROOT / evidence.LIVE_MANIFEST).read_text(encoding="utf-8"))
+
+    # 1. Missing required field (including missing historical_approval_inherited)
+    missing_inherited = json.loads(json.dumps(base_v2))
+    del missing_inherited["historical_approval_inherited"]
+    with pytest.raises(evidence.EvidenceError, match="live V2 manifest schema failure"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, missing_inherited)
+
+    # 2. historical_approval_inherited: true
+    inherited_true = json.loads(json.dumps(base_v2))
+    inherited_true["historical_approval_inherited"] = True
+    with pytest.raises(evidence.EvidenceError, match="live V2 manifest schema failure"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, inherited_true)
+
+    # 3. Schema/version mismatch
+    bad_ver = json.loads(json.dumps(base_v2))
+    bad_ver["schema_version"] = "orchestra.uix9b-live-guidance-manifest.v1"
+    with pytest.raises(evidence.EvidenceError, match="live V2 manifest schema failure"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, bad_ver)
+
+    # 4. Tampered predecessor snapshot/digest
+    bad_pred = json.loads(json.dumps(base_v2))
+    bad_pred["predecessor_guidance_digest"] = "0" * 64
+    with pytest.raises(evidence.EvidenceError, match="live V2 manifest schema failure"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, bad_pred)
+
+    # 5. Incorrect previous_digest / current_digest in delta
+    bad_prev = json.loads(json.dumps(base_v2))
+    bad_prev["authorized_revision_delta"][0]["previous_digest"] = "f" * 64
+    with pytest.raises(evidence.EvidenceError, match="delta previous_digest mismatch"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, bad_prev)
+
+    bad_curr = json.loads(json.dumps(base_v2))
+    bad_curr["authorized_revision_delta"][0]["current_digest"] = "f" * 64
+    with pytest.raises(evidence.EvidenceError, match="delta current_digest mismatch"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, bad_curr)
+
+    # 6. Duplicate delta path (different authorization_note so schema uniqueItems passes)
+    dup_delta = json.loads(json.dumps(base_v2))
+    second_delta = dict(dup_delta["authorized_revision_delta"][0])
+    second_delta["authorization_note"] = "duplicate path entry"
+    dup_delta["authorized_revision_delta"].append(second_delta)
+    with pytest.raises(evidence.EvidenceError, match="duplicate authorized revision delta"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, dup_delta)
+
+    # 7. Missing delta (undeclared material change)
+    undeclared = json.loads(json.dumps(base_v2))
+    for item in undeclared["materials"]:
+        if item["path"] == "skills/cloak/SKILL.md":
+            item["canonical_blob_digest"] = "e" * 64
+    undeclared["guidance_digest"] = _recompute_v2_digest(undeclared)
+    with pytest.raises(evidence.EvidenceError, match="undeclared material digest change: skills/cloak/SKILL.md"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, undeclared)
+
+    # 8. Extra / no-op delta (unchanged digest)
+    noop = json.loads(json.dumps(base_v2))
+    cloak_item = next(item for item in noop["materials"] if item["path"] == "skills/cloak/SKILL.md")
+    noop["authorized_revision_delta"].append({
+        "path": "skills/cloak/SKILL.md",
+        "previous_digest": cloak_item["canonical_blob_digest"],
+        "current_digest": cloak_item["canonical_blob_digest"],
+        "revision_identity": cloak_item["revision_identity"],
+        "authorization_note": "no-op",
+    })
+    with pytest.raises(evidence.EvidenceError, match="no-op authorized revision delta: skills/cloak/SKILL.md"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, noop)
+
+    # 9. Role drift and exclusion drift
+    role_drift = json.loads(json.dumps(base_v2))
+    role_drift["materials"][0]["role"] = "CHANGED_ROLE"
+    with pytest.raises(evidence.EvidenceError, match="live V2 manifest role drift"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, role_drift)
+
+    excl_drift = json.loads(json.dumps(base_v2))
+    excl_drift["excluded_from_treatment"].append("extra/excluded.md")
+    with pytest.raises(evidence.EvidenceError, match="excluded_from_treatment drift"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, excl_drift)
+
+    # 10. Same-digest revised identity mismatch on unchanged material
+    same_digest_rev = json.loads(json.dumps(base_v2))
+    for item in same_digest_rev["materials"]:
+        if item["path"] == "skills/cloak/SKILL.md":
+            item["revision_identity"] = "FORGED_REVISION_IDENTITY"
+    with pytest.raises(evidence.EvidenceError, match="undeclared revision_identity change: skills/cloak/SKILL.md"):
+        evidence.validate_live_v2_manifest_semantics(ROOT, same_digest_rev)
+
+    # 11. Coordinated material + manifest + aggregate rewrite with forged delta
+    forged_digest = "a" * 64
+    cloak_file = candidate_repo / "skills" / "cloak" / "SKILL.md"
+    orig_cloak = cloak_file.read_bytes()
+    v2_file = candidate_repo / evidence.LIVE_MANIFEST
+    orig_v2 = v2_file.read_bytes()
+    try:
+        cloak_file.write_bytes(orig_cloak + b"\n<!-- unauthorized rewrite -->\n")
+        import hashlib
+        new_cloak_sha = hashlib.sha256(cloak_file.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        forged = json.loads(json.dumps(base_v2))
+        for item in forged["materials"]:
+            if item["path"] == "skills/cloak/SKILL.md":
+                old_cloak_sha = item["canonical_blob_digest"]
+                item["canonical_blob_digest"] = new_cloak_sha
+                item["revision_identity"] = "FORGED_CLOAK_2026-12-08"
+        forged["authorized_revision_delta"].append({
+            "path": "skills/cloak/SKILL.md",
+            "previous_digest": old_cloak_sha,
+            "current_digest": new_cloak_sha,
+            "revision_identity": "FORGED_CLOAK_2026-12-08",
+            "authorization_note": "forged self-consistent authorization note",
+        })
+        forged["guidance_digest"] = _recompute_v2_digest(forged)
+        v2_file.write_text(json.dumps(forged, indent=2) + "\n", encoding="utf-8")
+        with pytest.raises(evidence.EvidenceError, match="unauthorized live V2 delta path set"):
+            evidence.guidance_context(candidate_repo, evidence.CANDIDATE_STATIC_V2)
+
+        # 12. Missing LIVE_MANIFEST fails closed (no fallback to v1.json)
+        v2_file.unlink()
+        with pytest.raises(evidence.EvidenceError, match="missing evidence file: machine/ui/uix9-live-guidance-manifest.v2.json"):
+            evidence.guidance_context(candidate_repo, evidence.CANDIDATE_STATIC_V2)
+    finally:
+        cloak_file.write_bytes(orig_cloak)
+        v2_file.write_bytes(orig_v2)
+
+
 def test_working_file_change_after_validation_invalidates_candidate_evidence(candidate_repo: Path) -> None:
     record = evidence.build_candidate_evidence(candidate_repo)
     evidence.validate_candidate_evidence(candidate_repo, record, SCHEMA)

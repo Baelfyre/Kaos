@@ -208,12 +208,23 @@ def verify_canonical_preparation(plan: dict[str, Any], identity: dict[str, Any])
     if has_v2_guidance:
         if historical_guidance.get("guidance_digest") != static_evidence.HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST:
             raise RuntimeError("CANONICAL_HISTORICAL_GUIDANCE_DRIFT")
+        expected_v1, _ = static_evidence._git_json(
+            ROOT,
+            static_evidence.HISTORICAL_SNAPSHOT_SHA,
+            static_evidence.HISTORICAL_MANIFEST,
+        )
+        if historical_guidance != expected_v1:
+            raise RuntimeError("CANONICAL_HISTORICAL_GUIDANCE_DRIFT")
         guidance = load_git_json(current_canonical, "machine/ui/uix9-live-guidance-manifest.v2.json")
         validate(guidance, GUIDANCE_V2_SCHEMA)
         if guidance.get("frozen_experiment_base_sha") != FROZEN_BASE_SHA or guidance.get("historical_approval_inherited") is not False:
             raise RuntimeError("CANONICAL_GUIDANCE_BASE_DRIFT")
         if not git_check("merge-base", "--is-ancestor", guidance["canonical_sha"], current_canonical):
             raise RuntimeError("CANONICAL_GUIDANCE_LINEAGE_DRIFT")
+        try:
+            static_evidence.validate_live_v2_manifest_semantics(ROOT, guidance)
+        except static_evidence.EvidenceError as exc:
+            raise RuntimeError(f"CANONICAL_GUIDANCE_SEMANTIC_DRIFT:{exc}") from exc
         active_manifest_path = "machine/ui/uix9-live-guidance-manifest.v2.json"
     else:
         guidance = historical_guidance
