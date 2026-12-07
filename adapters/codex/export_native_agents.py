@@ -46,7 +46,9 @@ def render(slug: str, description: str) -> bytes:
         "Registration does not grant permissions, implementation authority, or governance clearance. "
         "Do not invent evidence, approvals, agent identity, or model routing. "
         "Return substantive output, source references, limitations, and actual validation evidence. "
-        + ("Route specialists only within the granted task and established progression rules."
+        + ("Route specialists only within the granted task and established progression rules. "
+           "In opt-in native workspaces, consult the deterministic route plan (`adapters/codex/route_plan.py`) "
+           "and dispatch eligible native `kaos_*` roles in sequence only after independently verifying host permissions, approvals, and governance gates."
            if slug == "conductor" else
            "Do not dispatch other specialists; report required re-entry to Conductor.")
     )

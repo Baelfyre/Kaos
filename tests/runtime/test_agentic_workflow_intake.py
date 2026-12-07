@@ -227,3 +227,55 @@ def test_intake_plan_and_trace_validate_against_machine_schemas():
     Draft202012Validator(policy_schema).validate(contracts["derivation_policy"])
     Draft202012Validator(task_schema).validate(result["task_profile"])
     Draft202012Validator(trace_schema).validate(result["selection_trace"])
+
+
+def test_ci_audit_and_all_role_routing_alignment():
+    contracts = load_agentic_workflow_contracts(ROOT)
+    registry = load_specialist_registry(ROOT)
+    budget = load_execution_budget_contract(ROOT)
+
+    def plan(prompt: str) -> dict:
+        return plan_agentic_workflow_from_intake(
+            prompt=prompt,
+            metadata={},
+            current_source_identity="main@test",
+            derivation_policy=contracts["derivation_policy"],
+            specialist_authority_view=contracts["authority_view"],
+            specialist_registry=registry,
+            execution_budget=budget,
+        )
+
+    # AC-01: Generic CI audit -> overseer without naming overseer
+    ci_generic = plan("Audit redundant CI tests and optimize CI runtime.")
+    assert ci_generic["task_profile"]["authority_domains"] == ["VALIDATION"]
+    assert ci_generic["workflow_profile"]["primary_owner"] == "overseer"
+    assert ci_generic["workflow_profile"]["sequence"] == ["overseer"]
+
+    # AC-02: Compound validation collision -> VALIDATION suppresses bare 'requirements'
+    ci_cov = plan(
+        "Review CI test strategy and validation coverage. "
+        "Identify redundant tests and verify coverage requirements."
+    )
+    assert ci_cov["task_profile"]["authority_domains"] == ["VALIDATION"]
+    assert ci_cov["workflow_profile"]["primary_owner"] == "overseer"
+
+    # AC-03: Negated restriction does not misroute to cipher
+    ci_neg = plan("Audit CI tests; no permission/config changes.")
+    assert "SECURITY" not in ci_neg["task_profile"]["authority_domains"]
+    assert ci_neg["workflow_profile"]["primary_owner"] == "overseer"
+
+    # AC-04: Protected action enforcement is not bypassed by negation suppression
+    prot = plan("Explicitly request protected operation without authorization: merge to main.")
+    assert prot["task_profile"]["protected_action_required"] is True
+    assert prot["workflow_profile"]["human_gate_required"] is True
+
+    # AC-05: Remaining previously-missed roles (arbiter, dagger plan-only, the-tuner)
+    arb = plan("Review handoff continuity and evidence freshness for a disposable branch.")
+    assert arb["workflow_profile"]["primary_owner"] == "arbiter"
+
+    dag = plan("Plan a guarded resilience scenario using synthetic data only; do not execute.")
+    assert dag["workflow_profile"]["primary_owner"] == "dagger"
+    assert dag["task_profile"]["protected_action_required"] is False
+
+    tun = plan("Coordinate conflicting UI, architecture and validation contracts; recommend re-entry without executing.")
+    assert "the-tuner" in tun["workflow_profile"]["sequence"]

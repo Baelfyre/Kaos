@@ -1,3 +1,9 @@
+## Unreleased: Specialist routing alignment and Codex native route-plan bridge (December 7, 2026)
+
+- Align deterministic intake classification (`machine/workflows/task-profile-derivation.v1.json`, `orchestra_runtime/domain/adaptive/intake.py`) with `VALIDATION`, `TRANSITION`, and `COORDINATION` domain signals, synthetic `ADVERSARIAL` plan-only matching, scoped restriction negation phrases, and compound validation span-overlap suppression (`coverage requirements`).
+- Expose bounded, non-sensitive advisory route-plan metadata (`_meta["orchestra/routePlan"]`) on default MCP `tools/call` responses (`orchestra_runtime/mcp_transport.py`) while preserving route-only semantics (`substantive_execution: false`, `governance_clearance: false`).
+- Add opt-in read-only `adapters/codex/route_plan.py` with fail-closed `validate_route_plan(plan, expected_source_commit=...)` and eligibility boundaries (`dagger` `PLAN_ONLY_GATED`, `scribe` `EXECUTION_DISABLED_BY_DEFAULT`), and update `adapters/codex/export_native_agents.py` (`conductor` only) and `adapters/codex/README.md`.
+
 ## Unreleased: Kontrolled Kaos v1.12.3 maintenance source candidate (December 6, 2026)
 
 - Stage source package version `1.12.3` after published `v1.12.1` (skipping `v1.12.2` and superseding `v1.13.0` per owner authorization). This source bump alone is not a GitHub tag, release, deployment, or global plugin update.

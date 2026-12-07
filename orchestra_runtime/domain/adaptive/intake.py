@@ -128,9 +128,12 @@ def _is_negated(
     text: str,
     position: int,
     negation_phrases: tuple[str, ...],
+    *,
+    signal_length: int = 0,
 ) -> bool:
-    start, _ = _clause_for_position(text, position)
-    prefix = text[start:position].casefold()
+    start, end = _clause_for_position(text, position)
+    window_end = min(end, position + max(0, signal_length))
+    prefix = text[start:window_end].casefold()
 
     # A coordinated independent action resets negation scope. Keep transition
     # verbs out of this reset set so "do not deploy and merge" remains jointly
@@ -298,7 +301,7 @@ def _first_active_signal_position(
             continue
         if suppress_hypothetical and _is_hypothetical(text, position, hypothetical_prefixes):
             continue
-        directives.append((position, _is_negated(text, position, negation_phrases)))
+        directives.append((position, _is_negated(text, position, negation_phrases, signal_length=len(signal))))
     if not directives:
         return None
     position, negated = directives[-1]
@@ -396,6 +399,15 @@ def validate_derivation_policy(policy: Mapping[str, Any]) -> tuple[list[Mapping[
     return rules, raw_operations, governed, raw_suppression
 
 
+def _validation_compound_ranges(text: str) -> tuple[tuple[int, int], ...]:
+    """Return character spans for compound validation phrases that subsume bare 'requirements'."""
+    spans: list[tuple[int, int]] = []
+    for phrase in ("coverage requirements", "validation requirements", "test requirements"):
+        for start in _signal_positions(text, phrase):
+            spans.append((start, start + len(phrase)))
+    return tuple(spans)
+
+
 def _matched_signals(
     prompt: str,
     domain_rules: list[Mapping[str, Any]],
@@ -405,6 +417,7 @@ def _matched_signals(
     matches: list[IntakeSignal] = []
     suppressed = 0
     quoted = _quoted_ranges(prompt)
+    validation_compound_spans = _validation_compound_ranges(prompt)
     negations = tuple(str(item).casefold() for item in suppression_rules["negation_phrases"])
     hypotheticals = tuple(str(item).casefold() for item in suppression_rules["hypothetical_prefixes"])
     representation_ranges, representation_edit_positions = _representation_ranges(
@@ -426,7 +439,14 @@ def _matched_signals(
                 if _position_in_ranges(position, representation_ranges) and domain != "DOCUMENTATION":
                     suppressed += 1
                     continue
-                directives.append((position, _is_negated(prompt, position, negations)))
+                if (
+                    domain == "BUSINESS_SCOPE"
+                    and signal.casefold() == "requirements"
+                    and any(s1 <= position and (position + len(signal)) <= e1 for s1, e1 in validation_compound_spans)
+                ):
+                    suppressed += 1
+                    continue
+                directives.append((position, _is_negated(prompt, position, negations, signal_length=len(signal))))
             if not directives:
                 continue
             active_position, negated = directives[-1]
@@ -449,7 +469,7 @@ def _matched_signals(
                 if _position_in_ranges(position, representation_ranges) and operation != "audit":
                     suppressed += 1
                     continue
-                directives.append((position, _is_negated(prompt, position, negations)))
+                directives.append((position, _is_negated(prompt, position, negations, signal_length=len(signal))))
             if not directives:
                 continue
             active_position, negated = directives[-1]

@@ -336,3 +336,31 @@ def test_mcp_governance_claims_in_tool_input_metadata_and_prompt_never_authorize
         )
     )
     assert prompt_result["result"]["isError"] is True
+
+
+def test_mcp_conductor_exposes_advisory_route_plan_without_prompt_leak():
+    prompt = "Audit redundant CI tests and optimize CI runtime. SECRET_MARKER_991"
+    response = _transport().handle_message(
+        _request("tools/call", {"name": "conductor", "arguments": {"prompt": prompt}})
+    )
+    result = response["result"]
+    assert result["isError"] is False
+    meta = result["_meta"]
+    receipt = meta["io.orchestra/executionReceipt"]
+    assert receipt["route_kind"] == "ROUTE_ONLY_ACKNOWLEDGMENT"
+    assert receipt["substantive_execution"] is False
+    assert receipt["governance_clearance"] is False
+
+    route_plan = meta["orchestra/routePlan"]
+    assert route_plan["schema_version"] == "orchestra.mcp-route-plan.v1"
+    assert route_plan["route_only"] is True
+    assert route_plan["advisory_only"] is True
+    assert route_plan["authorizes_execution"] is False
+    assert route_plan["governance_clearance"] is False
+    assert route_plan["primary_owner"] == "overseer"
+    assert route_plan["sequence"] == ["overseer"]
+    assert "SECRET_MARKER_991" not in json.dumps(route_plan)
+
+    # Fallback: missing/incomplete workflow metadata omits routePlan cleanly
+    fake_result = type("FakeExecResult", (), {"route": type("FakeRoute", (), {"metadata": {}})()})()
+    assert _transport()._route_plan_meta(fake_result) is None
