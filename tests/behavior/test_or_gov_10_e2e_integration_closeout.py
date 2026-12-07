@@ -173,15 +173,22 @@ class TestOrGov10E2EIntegrationCloseout(unittest.TestCase):
         self.assertEqual(res.returncode, 0, f"Codex export validation failed: {res.stderr}")
 
     def test_14_frozen_guidance_manifest_intact(self):
-        """Verify UIX-9 live guidance manifest digests are 100% matched."""
-        manifest_path = REPO_ROOT / "machine" / "ui" / "uix9-live-guidance-manifest.v1.json"
-        self.assertTrue(manifest_path.exists())
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        for item in manifest.get("materials", []):
-            path = REPO_ROOT / item["path"]
-            self.assertTrue(path.exists(), f"Missing frozen file: {path}")
-            digest = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-            self.assertEqual(digest, item["canonical_blob_digest"], f"Digest mismatch on frozen file: {item['path']}")
+        """Verify historical UIX-9 V1 snapshot and current live V2 guidance manifests are both intact."""
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from scripts import uix9_static_evidence_v2 as static_evidence
+
+        frozen = static_evidence.guidance_context(REPO_ROOT, static_evidence.FROZEN_HISTORICAL_V1)
+        self.assertEqual(frozen["guidance_digest"], static_evidence.FROZEN_GUIDANCE_DIGEST)
+
+        snapshot = static_evidence.guidance_context(REPO_ROOT, static_evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+        self.assertEqual(snapshot["guidance_digest"], static_evidence.HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST)
+        self.assertEqual(len(snapshot["materials"]), 28)
+
+        candidate = static_evidence.guidance_context(REPO_ROOT, static_evidence.CANDIDATE_STATIC_V2)
+        self.assertEqual(candidate["manifest_path"], static_evidence.LIVE_MANIFEST)
+        self.assertEqual(len(candidate["materials"]), 28)
+        self.assertNotEqual(candidate["guidance_digest"], snapshot["guidance_digest"])
 
     def test_15_prompt_load_budget_passes(self):
         """Verify prompt load budget meets strict character/token ceilings."""

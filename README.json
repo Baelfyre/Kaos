@@ -917,10 +917,12 @@
     },
     "uix9_candidate_static_evidence_v2": {
       "status": "CANDIDATE_STATIC_EVIDENCE_CONTRACT",
-      "purpose": "Separates frozen historical UIX-9 V1 proof records from candidate-only static V2 evidence bound to an unstaged worktree, guidance digest, and schema; verify_canonical_preparation in scripts/uix9b_live_proof_runner_v2.py verifies frozen V1 guidance, evaluator, and validator digests against historical V1 identity separately from current candidate guidance manifest digests.",
+      "purpose": "Separates frozen historical UIX-9 V1 proof records and the v1.12.3 preservation snapshot (uix9-live-guidance-manifest.v1.json) from current live candidate static V2 evidence (uix9-live-guidance-manifest.v2.json) bound to an unstaged worktree, guidance digest, and schema; verify_canonical_preparation in scripts/uix9b_live_proof_runner_v2.py verifies frozen V1 guidance, evaluator, and validator digests separately from current candidate guidance manifest digests.",
       "machine_sources": [
         "machine/schemas/uix9-candidate-static-evidence.v2.schema.json",
-        "machine/ui/uix9-live-guidance-manifest.v1.json"
+        "machine/schemas/uix-live-guidance-manifest.v2.schema.json",
+        "machine/ui/uix9-live-guidance-manifest.v1.json",
+        "machine/ui/uix9-live-guidance-manifest.v2.json"
       ],
       "human_sources": [
         "docs/validation/UIX9_CANDIDATE_STATIC_EVIDENCE_V2.md"

@@ -62,7 +62,7 @@
       "slug": "arbiter",
       "authority_class": "CONTINUITY_TRANSITION",
       "source_path": "skills/arbiter/SKILL.md",
-      "source_blob_sha": "86ee43bbfa708f262afd186d38ce79e08e65d9b6",
+      "source_blob_sha": "3ac2278872533b935ee6a102c97e7e6c11beb795",
       "observe_classes": [
         "SOURCE_IDENTITY",
         "VALIDATION_EVIDENCE",

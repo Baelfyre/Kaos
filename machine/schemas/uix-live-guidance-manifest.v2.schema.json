@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Baelfyre/Orchestra/blob/main/machine/schemas/uix-live-guidance-manifest.v2.schema.json",
+  "title": "Orchestra UIX-9B Current Live Guidance Manifest V2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_version",
+    "manifest_id",
+    "role",
+    "canonical_branch",
+    "canonical_sha",
+    "frozen_experiment_base_sha",
+    "predecessor_manifest_path",
+    "predecessor_snapshot_sha",
+    "predecessor_guidance_digest",
+    "historical_approval_inherited",
+    "authorized_revision_delta",
+    "materials",
+    "excluded_from_treatment",
+    "guidance_digest"
+  ],
+  "properties": {
+    "$schema": {"const": "../schemas/uix-live-guidance-manifest.v2.schema.json"},
+    "schema_version": {"const": "orchestra.uix9b-live-guidance-manifest.v2"},
+    "manifest_id": {"const": "uix9b-current-live-guidance-revision-v2"},
+    "role": {"const": "UIX_9B_CURRENT_LIVE_GUIDANCE"},
+    "canonical_branch": {"const": "main"},
+    "canonical_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "frozen_experiment_base_sha": {"const": "bf6f14316fa8814eeac91440c4a7d70be0d04b9e"},
+    "predecessor_manifest_path": {"const": "machine/ui/uix9-live-guidance-manifest.v1.json"},
+    "predecessor_snapshot_sha": {"const": "90345318fa93a6f2874ded1cd03ecfa9fe760bc2"},
+    "predecessor_guidance_digest": {"const": "2d0c03e755b830e749ed9842d84cb6263d1aa81bea38c1cec43ac7c321bd060c"},
+    "historical_approval_inherited": {"const": false},
+    "authorized_revision_delta": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "previous_digest", "current_digest", "revision_identity", "authorization_note"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "previous_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "current_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "revision_identity": {"type": "string", "minLength": 1},
+          "authorization_note": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "materials": {
+      "type": "array",
+      "minItems": 28,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "canonical_blob_digest", "role", "revision_identity"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "canonical_blob_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "role": {"type": "string", "minLength": 1},
+          "revision_identity": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "excluded_from_treatment": {
+      "type": "array",
+      "minItems": 10,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "guidance_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

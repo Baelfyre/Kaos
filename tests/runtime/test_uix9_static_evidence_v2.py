@@ -35,10 +35,103 @@ def test_frozen_v1_uses_immutable_manifest_and_material_objects() -> None:
 
 def test_candidate_guidance_has_distinct_v2_identity() -> None:
     frozen = evidence.guidance_context(ROOT, evidence.FROZEN_HISTORICAL_V1)
+    snapshot = evidence.guidance_context(ROOT, evidence.HISTORICAL_SNAPSHOT_V1_12_3)
     candidate = evidence.guidance_context(ROOT, evidence.CANDIDATE_STATIC_V2)
-    assert candidate["guidance_digest"] == "2d0c03e755b830e749ed9842d84cb6263d1aa81bea38c1cec43ac7c321bd060c"
+    assert snapshot["guidance_digest"] == evidence.HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST
+    assert snapshot["manifest_snapshot_sha"] == evidence.HISTORICAL_SNAPSHOT_SHA
+    assert snapshot["historical_approval_inherited"] is False
+    assert candidate["guidance_digest"] == "bd3177dca9989e8830f34a56b6b0818d398175375af521a8a503c867747585e1"
+    assert candidate["manifest_path"] == evidence.LIVE_MANIFEST
     assert candidate["guidance_digest"] != frozen["guidance_digest"]
+    assert candidate["guidance_digest"] != snapshot["guidance_digest"]
     assert candidate["context"] == evidence.CANDIDATE_STATIC_V2
+
+
+def test_historical_snapshot_tampering_and_missing_history_fail_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _clone_clean_repo(tmp_path / "hist-repo")
+    # 1. Tampered historical v1 manifest fails closed
+    v1_path = repo / evidence.HISTORICAL_MANIFEST
+    v1_path.write_text(v1_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(evidence.EvidenceError, match="historical V1 manifest modified"):
+        evidence.guidance_context(repo, evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+    subprocess.run(["git", "checkout", "--", evidence.HISTORICAL_MANIFEST], cwd=repo, check=True)
+
+    # 2. Tampered historical material blob fails closed
+    real_blob = evidence._blob
+    def tampered_blob(root: Path, revision: str, relative: str) -> bytes:
+        if revision == evidence.HISTORICAL_SNAPSHOT_SHA and relative == "skills/arbiter/SKILL.md":
+            return b"tampered historical arbiter\n"
+        return real_blob(root, revision, relative)
+
+    monkeypatch.setattr(evidence, "_blob", tampered_blob)
+    with pytest.raises(evidence.EvidenceError, match="historical snapshot material digest mismatch"):
+        evidence.guidance_context(repo, evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+
+    # 3. Tampered historical aggregate digest fails closed
+    real_git_json = evidence._git_json
+    def tampered_aggregate(root: Path, revision: str, relative: str) -> tuple[dict, bytes]:
+        val, raw = real_git_json(root, revision, relative)
+        if revision == evidence.HISTORICAL_SNAPSHOT_SHA and relative == evidence.HISTORICAL_MANIFEST:
+            mutated = dict(val)
+            mutated["guidance_digest"] = "0" * 64
+            return mutated, raw
+        return val, raw
+
+    monkeypatch.setattr(evidence, "_blob", real_blob)
+    monkeypatch.setattr(evidence, "_git_json", tampered_aggregate)
+    with pytest.raises(evidence.EvidenceError, match="historical snapshot manifest identity changed"):
+        evidence.guidance_context(repo, evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+    monkeypatch.undo()
+
+    # 4. Missing pinned snapshot history fails closed
+    def missing_history(_root: Path, *args: str) -> bytes:
+        raise evidence.EvidenceError("missing object")
+
+    monkeypatch.setattr(evidence, "_git", missing_history)
+    evidence._blob.cache_clear()
+    with pytest.raises(evidence.EvidenceError, match="missing object"):
+        evidence.guidance_context(repo, evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+    evidence._blob.cache_clear()
+
+
+def test_candidate_manifest_rejects_duplicates_aggregate_drift_and_inherited_approval(tmp_path: Path) -> None:
+    material = tmp_path / "material.md"
+    material.write_bytes(b"approved guidance\n")
+    manifest = _manifest("material.md", material.read_bytes())
+
+    # Duplicate material path
+    dup = dict(manifest)
+    dup["materials"] = [manifest["materials"][0], manifest["materials"][0]]
+    (tmp_path / "dup.json").write_text(json.dumps(dup), encoding="utf-8")
+    with pytest.raises(evidence.EvidenceError, match="duplicate candidate material"):
+        evidence._candidate_context(tmp_path, "dup.json")
+
+    # Changed aggregate digest
+    bad_agg = dict(manifest)
+    bad_agg["guidance_digest"] = "0" * 64
+    (tmp_path / "bad_agg.json").write_text(json.dumps(bad_agg), encoding="utf-8")
+    with pytest.raises(evidence.EvidenceError, match="candidate guidance manifest digest mismatch"):
+        evidence._candidate_context(tmp_path, "bad_agg.json")
+
+    # Inherited historical approval rejected
+    inherited = dict(manifest)
+    inherited["historical_approval_inherited"] = True
+    (tmp_path / "inherited.json").write_text(json.dumps(inherited), encoding="utf-8")
+    with pytest.raises(evidence.EvidenceError, match="must not inherit historical approval"):
+        evidence._candidate_context(tmp_path, "inherited.json")
+
+
+def test_working_file_change_after_validation_invalidates_candidate_evidence(candidate_repo: Path) -> None:
+    record = evidence.build_candidate_evidence(candidate_repo)
+    evidence.validate_candidate_evidence(candidate_repo, record, SCHEMA)
+    arbiter_file = candidate_repo / "skills" / "arbiter" / "SKILL.md"
+    original = arbiter_file.read_bytes()
+    try:
+        arbiter_file.write_bytes(original + b"\n<!-- unauthorized post-validation edit -->\n")
+        with pytest.raises(evidence.EvidenceError, match="candidate"):
+            evidence.validate_candidate_evidence(candidate_repo, record, SCHEMA)
+    finally:
+        arbiter_file.write_bytes(original)
 
 
 def test_unknown_context_fails_closed() -> None:
@@ -88,6 +181,12 @@ def _clone_clean_repo(dest: Path) -> Path:
 @pytest.fixture(scope="module")
 def candidate_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     repo = _clone_clean_repo(tmp_path_factory.mktemp("uix9-candidate") / "repo")
+    for rel in (evidence.LIVE_MANIFEST, evidence.SCHEMA, evidence.EVALUATOR, evidence.MODULE):
+        src = ROOT / rel
+        dst = repo / rel
+        if not dst.exists() or dst.read_bytes() != src.read_bytes():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
     changelog = repo / "CHANGELOG.md"
     changelog.write_text(
         changelog.read_text(encoding="utf-8") + "\n<!-- deterministic candidate fixture change -->\n",
