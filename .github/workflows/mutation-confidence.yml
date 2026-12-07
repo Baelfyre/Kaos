@@ -1,3 +1,4 @@
+# @codebase_collaboration_JEO
 name: mutation-confidence
 
 on:
@@ -79,6 +80,8 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/mutation-confidence.yml
 
       - name: Install bounded mutation dependencies
         run: >-
@@ -109,7 +112,9 @@ jobs:
           run_target() {
             label="$1"
             config="$2"
-            shift 2
+            max_children="$3"
+            shift 3
+            group_started=$SECONDS
             workspace="$RUNNER_TEMP/orchestra-mutmut-${label}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             run_output="$artifact_root/${label}-mutmut-run.txt"
             results_output="$artifact_root/${label}-mutmut-results.txt"
@@ -144,7 +149,7 @@ jobs:
 
                 echo "MUTATION_TARGET_PATTERN=$public_pattern" | tee -a "$run_output"
                 echo "MUTMUT_SELECTOR=$mutmut_selector" | tee -a "$run_output"
-                mutmut run "$mutmut_selector" 2>&1 | tee "$target_output"
+                mutmut run --max-children "$max_children" "$mutmut_selector" 2>&1 | tee "$target_output"
                 target_code=${PIPESTATUS[0]}
                 cat "$target_output" >> "$run_output"
                 echo "MUTATION_TARGET_EXIT_CODE=$target_code" | tee -a "$run_output"
@@ -184,6 +189,7 @@ jobs:
                 --output "$evidence_output"
               evidence_code=$?
               echo "$evidence_code" | tee "$artifact_root/${label}-evidence-exit-code.txt"
+              echo "$((SECONDS - group_started))" | tee "$artifact_root/${label}-elapsed-seconds.txt"
 
               if [ "$run_code" != "0" ] || [ "$evidence_code" != "0" ]; then
                 exit 1
@@ -192,19 +198,32 @@ jobs:
             )
           }
 
-          run_target models mutation/legacy-retired-models.cfg \
-            "orchestra_runtime.models.__getattr__*=orchestra_runtime.models.x___getattr__*"
-          models_code=$?
+          available_workers="$(nproc)"
+          mutmut_children=$((available_workers / 2))
+          if [ "$mutmut_children" -lt 1 ]; then
+            mutmut_children=1
+          fi
+          printf 'available_workers=%s\nchildren_per_group=%s\n' "$available_workers" "$mutmut_children" \
+            | tee "$artifact_root/worker-allocation.txt"
 
-          run_target services mutation/legacy-retired-services.cfg \
+          run_target models mutation/legacy-retired-models.cfg "$mutmut_children" \
+            "orchestra_runtime.models.__getattr__*=orchestra_runtime.models.x___getattr__*" &
+          models_pid=$!
+
+          run_target services mutation/legacy-retired-services.cfg "$mutmut_children" \
             "orchestra_runtime.services._default_governance_rules*=orchestra_runtime.services.x__default_governance_rules*" \
             "orchestra_runtime.services.SkillRegistry.__init__*=orchestra_runtime.services.xǁSkillRegistryǁ__init__*" \
             "orchestra_runtime.services.RouterService.__init__*=orchestra_runtime.services.xǁRouterServiceǁ__init__*" \
             "orchestra_runtime.services.RouterService.route*=orchestra_runtime.services.xǁRouterServiceǁroute*" \
             "orchestra_runtime.services.GovernanceValidator.__init__*=orchestra_runtime.services.xǁGovernanceValidatorǁ__init__*" \
             "orchestra_runtime.services._compatibility_bindings*=orchestra_runtime.services.x__compatibility_bindings*" \
-            "orchestra_runtime.services.build_compatibility_composition*=orchestra_runtime.services.x_build_compatibility_composition*"
-          services_code=$?
+            "orchestra_runtime.services.build_compatibility_composition*=orchestra_runtime.services.x_build_compatibility_composition*" &
+          services_pid=$!
+
+          models_code=0
+          wait "$models_pid" || models_code=$?
+          services_code=0
+          wait "$services_pid" || services_code=$?
 
           echo "$models_code" | tee "$artifact_root/models-target-exit-code.txt"
           echo "$services_code" | tee "$artifact_root/services-target-exit-code.txt"

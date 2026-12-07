@@ -1,3 +1,4 @@
+# @codebase_collaboration_JEO
 name: validate
 
 on:
@@ -37,6 +38,8 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
       - name: Resolve promotion assurance mode
         id: promotion
@@ -77,6 +80,8 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
       - name: Resolve promotion assurance mode
         id: promotion
