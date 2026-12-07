@@ -3,6 +3,8 @@
 > [!NOTE]
 > **Historical planning/reference document.** This file is preserved for audit history and is not a current required-governance source. For current authority and enforcement, use `ORCHESTRA_PRIME_DIRECTIVE.md`, `GOVERNANCE_DECISION_PROTOCOL.md`, `PROTECTED_GOVERNANCE_ESCALATION_PROTOCOL.md`, `AUTONOMOUS_MERGE_READINESS_PROTOCOL.md`, `OEE_EXECUTION_EFFICIENCY_V1.md`, and `machine/governance/policy.v1.json`. Live GitHub ruleset state and canonical machine contracts override stale phase-era status text here.
 
+> **Current policy supersession:** The Phase 6 changelog-freshness entries below record the former routine-development rule. Routine development changes no longer require a changelog entry, and its omission is not a merge or Arbiter blocker. Release-facing summaries and separately scoped evidence obligations remain applicable.
+
 
 ## Purpose
 

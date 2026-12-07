@@ -65,9 +65,8 @@ The following checks are part of the initial governance validation plan. In Phas
 ### 1. Code & Quality Gates
 * **Tests:** Required tests must pass.
 * **Documentation:** Required documentation must exist.
-* **Changelog:** Changelog or context tracker must be updated when relevant.
+* **Changelog:** Routine development changes do not require a manual changelog update. Git history and pull requests are the primary implementation history; changelog maintenance is optional for routine iterations. Release-facing summaries and separately scoped evidence obligations remain governed by their own contracts.
 * **Local Sync Preflight:** Before starting a new local development phase or repository-editing session, run the preflight sync check against `origin/main`. Do not begin edits if the local branch is behind, diverged, dirty, or unverifiable. Ahead-only state may proceed, but the unpublished commits must be reported.
-* **Changelog Process Rule:** Update `CHANGELOG.md` for significant source, workflow, governance, documentation, skill, command, or security changes. If a changelog update is intentionally not needed, document why in the implementation report.
 
 ### 2. Security & Compliance Gates
 * **Secrets:** No secrets or forbidden files should be committed.

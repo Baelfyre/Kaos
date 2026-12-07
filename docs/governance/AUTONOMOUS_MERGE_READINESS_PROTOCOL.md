@@ -82,7 +82,6 @@ A pre-merge snapshot must bind all evidence to one exact current PR head SHA and
 - the live `Protect main` profile, including the exact required status-context inventory;
 - selected merge method;
 - whether bypass was used;
-- changelog freshness when significant paths changed;
 - unresolved blocking findings;
 - unresolved review-thread count;
 - GitHub's boolean `mergeable` value;
@@ -122,7 +121,6 @@ SKIPPED_REQUIRED_CHECK = BLOCK
 RED_CANONICAL_BASELINE = REMEDIATE_BASELINE_FIRST
 UNRESOLVED_BLOCKER = BLOCK
 UNRESOLVED_REVIEW_THREAD = BLOCK
-REQUIRED_CHANGELOG_MISSING = BLOCK
 RULESET_PROFILE_DRIFT = BLOCK
 DUPLICATE_REQUIRED_STATUS_CONTEXT = BLOCK
 RETIRED_REQUIRED_STATUS_CONTEXT = BLOCK
@@ -179,9 +177,9 @@ red canonical baseline -> REMEDIATE_BASELINE_FIRST
 
 A low-risk documentation-only next phase cannot bypass a failure inherited from an earlier merge.
 
-## Changelog Freshness
+## Routine Changelog Policy
 
-When repository governance classifies changed paths as significant, `CHANGELOG.md` must be updated in the same change set. A later release consolidation does not satisfy a current strict changelog gate unless the gate itself explicitly permits that behavior.
+Routine development changes do not require a manual `CHANGELOG.md` update or a justification for omitting one. Git history and pull requests are the primary implementation history, and changelog maintenance is optional for routine iterations. Release-facing summaries and separately scoped evidence obligations remain governed by their own contracts.
 
 ## Squash-Merge Verification
 
@@ -287,4 +285,4 @@ The executable contract is:
 - `tests/behavior/autonomous-merge-readiness-fixtures.json`
 - `tests/runtime/test_autonomous_merge_readiness_contract.py`
 
-The v4 fixtures intentionally cover missing check data, pending jobs, failed governance/runtime/cross-platform/required-analysis checks, stale heads, red baseline progression, changelog omission, boolean mergeability misuse, missing and unknown mergeable state, blocked/behind/dirty/unstable mergeable states, ruleset drift, duplicate required status contexts, retired required contexts, unauthorized bypass use, non-Squash merge selection, unresolved review threads, pre-merge gate preservation, tree mismatch, parent drift, optional unsigned canonical commits, and unverified post-merge state.
+The v4 fixtures intentionally cover missing check data, pending jobs, failed governance/runtime/cross-platform/required-analysis checks, stale heads, red baseline progression, ignored legacy changelog omission fields, boolean mergeability misuse, missing and unknown mergeable state, blocked/behind/dirty/unstable mergeable states, ruleset drift, duplicate required status contexts, retired required contexts, unauthorized bypass use, non-Squash merge selection, unresolved review threads, pre-merge gate preservation, tree mismatch, parent drift, optional unsigned canonical commits, and unverified post-merge state.

@@ -76,27 +76,6 @@ STRICT_VALIDATOR_SCRIPTS = [
     "scripts/validate_protected_governance_escalation.py",
 ]
 
-SIGNIFICANT_CHANGE_PATTERNS = [
-    ".github/workflows/**",
-    "scripts/**",
-    "skills/**",
-    "commands/**",
-    "templates/**",
-    "docs/governance/**",
-    "docs/CONTRIBUTING.md",
-    "plugin.json",
-    "tests/**",
-]
-
-IGNORED_CHANGE_PATTERNS = [
-    ".agents/**",
-    ".amalgam/**",
-    "artifacts/**",
-    "__pycache__/**",
-    "*.log",
-    "*.tmp",
-]
-
 FORBIDDEN_REPO_PATTERNS = [
     ".agents/**",
     ".amalgam/**",
@@ -173,16 +152,6 @@ def get_tracked_repo_files(repo_root):
     return normalize_paths(result.stdout.splitlines())
 
 
-def is_ignored_change(path):
-    return any(fnmatch.fnmatch(path, pattern) for pattern in IGNORED_CHANGE_PATTERNS)
-
-
-def is_significant_change(path):
-    if path == "CHANGELOG.md" or is_ignored_change(path):
-        return False
-    return any(fnmatch.fnmatch(path, pattern) for pattern in SIGNIFICANT_CHANGE_PATTERNS)
-
-
 def is_forbidden_repo_path(path):
     if path in ALLOWED_RUNTIME_PATHS:
         return False
@@ -193,47 +162,6 @@ def get_exit_code(strict_mode, errors):
     if strict_mode and errors > 0:
         return 1
     return 0
-
-
-def get_changelog_issue(significant_changes, changelog_changed):
-    if significant_changes and not changelog_changed:
-        return "Significant changes were detected without a matching CHANGELOG.md update."
-    return None
-
-
-def get_changelog_freshness(repo_root):
-    if run_git(repo_root, "rev-parse", "--is-inside-work-tree").returncode != 0:
-        return None, None, "Git repository context is unavailable. CHANGELOG.md freshness could not be verified."
-
-    diff_candidates = [
-        ("origin/main...HEAD", ("diff", "--name-only", "origin/main...HEAD")),
-        ("HEAD~1..HEAD", ("diff", "--name-only", "HEAD~1..HEAD")),
-    ]
-
-    comparison_label = None
-    committed_changes = None
-    for label, args in diff_candidates:
-        committed_changes = get_changed_paths(repo_root, *args)
-        if committed_changes is not None:
-            comparison_label = label
-            break
-
-    if committed_changes is None:
-        return None, None, "Git history is unavailable. CHANGELOG.md freshness could not be verified."
-
-    working_tree_changes = get_changed_paths(repo_root, "diff", "--name-only") or []
-    staged_changes = get_changed_paths(repo_root, "diff", "--name-only", "--cached") or []
-
-    combined_changes = []
-    seen = set()
-    for path in committed_changes + staged_changes + working_tree_changes:
-        if path not in seen:
-            seen.add(path)
-            combined_changes.append(path)
-
-    significant_changes = [path for path in combined_changes if is_significant_change(path)]
-    changelog_changed = "CHANGELOG.md" in combined_changes
-    return comparison_label, significant_changes, changelog_changed
 
 
 def print_issue(level, path, reason, remediation):
@@ -857,33 +785,7 @@ def main():
 
     run_startup_state_claim_check(repo_root, counters, args.strict)
 
-    print("\n[7b] Checking changelog freshness...")
-    comparison_label, freshness_state, freshness_meta = get_changelog_freshness(repo_root)
-    if comparison_label is None:
-        record_warning(
-            counters,
-            "CHANGELOG.md",
-            freshness_meta,
-            "Verify git history locally if changelog freshness needs review.",
-        )
-    else:
-        significant_changes = freshness_state
-        changelog_changed = freshness_meta
-        changelog_issue = get_changelog_issue(significant_changes, changelog_changed)
-        if changelog_issue:
-            preview = ", ".join(significant_changes[:5])
-            if len(significant_changes) > 5:
-                preview += ", ..."
-            record_failure(
-                counters,
-                "CHANGELOG.md",
-                f"{changelog_issue} Comparison: {comparison_label}. Significant paths: {preview}",
-                "Add a focused CHANGELOG.md entry for the significant repository changes.",
-            )
-        elif significant_changes:
-            print_pass("CHANGELOG.md", f"Updated alongside significant changes detected in {comparison_label}.")
-        else:
-            print_pass("CHANGELOG.md", f"No significant changed files requiring a changelog update were detected in {comparison_label}.")
+    print("\n[7b] Routine changelog updates are optional; CHANGELOG.md remains a required root file.")
 
     if args.strict:
         run_strict_validators(repo_root, counters)

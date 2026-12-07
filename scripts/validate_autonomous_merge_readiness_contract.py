@@ -128,9 +128,6 @@ def evaluate_pre_merge(snapshot):
     if snapshot.get("unresolved_review_threads", 0) != 0:
         return "BLOCK"
 
-    if snapshot.get("changelog_required") and not snapshot.get("changelog_updated"):
-        return "BLOCK"
-
     mergeability_disposition = evaluate_mergeability(snapshot)
     if mergeability_disposition is not None:
         return mergeability_disposition

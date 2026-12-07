@@ -15,7 +15,7 @@
 - Linear history is enforced by the current repository ruleset; signed commits are recommended but not required. Signed materialization remains available when a signed candidate is desired.
 - Phase 7.6 readiness guidance is documented in `docs/governance/SIGNED_COMMIT_READINESS.md`. Repo-local SSH signing is configured and verified on a test branch, so new documentation or code commits on this repository should use signed commits by default.
 - Dependabot pull requests must still pass the required checks. Any future auto-merge decision should stay limited to low-risk patch or minor dependency updates and should exclude governance, workflow, plugin metadata, Dagger, and specialist routing changes.
-- Update `CHANGELOG.md` for significant source, workflow, governance, documentation, skill, command, or security changes. If a changelog update is intentionally not needed, document why in the implementation report.
+- Routine development changes do not require a manual `CHANGELOG.md` update or an explanation for omitting one. Git history and pull requests are the primary implementation history; changelog updates are optional for routine iterations. Keep release-facing summaries and any separately scoped record obligations current.
 - Install core local validation dependencies with `python -m pip install -r requirements-dev.txt`, then run the validation scripts required for the changed scope before submitting changes.
 
 ## Standard contribution flow

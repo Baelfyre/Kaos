@@ -101,9 +101,11 @@ def test_red_canonical_baseline_blocks_next_phase():
     assert validator.evaluate_pre_merge(snapshot) == "REMEDIATE_BASELINE_FIRST"
 
 
-def test_required_changelog_omission_blocks():
-    _, snapshot = pre_case("changelog-missing")
-    assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+def test_legacy_changelog_omission_does_not_block_readiness():
+    case, snapshot = pre_case("legacy-changelog-missing-is-optional")
+    assert snapshot["changelog_required"] is True
+    assert snapshot["changelog_updated"] is False
+    assert validator.evaluate_pre_merge(snapshot) == case["expected_disposition"] == "READY_FOR_MERGE"
 
 
 def test_mergeable_true_cannot_shortcut_missing_checks():

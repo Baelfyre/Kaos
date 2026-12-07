@@ -3045,6 +3045,7 @@
     "protected_governance_escalation_protocol": "docs/governance/PROTECTED_GOVERNANCE_ESCALATION_PROTOCOL.md",
     "protected_governance_escalation_contract": "machine/governance/protected-governance-escalation.v1.json",
     "protected_governance_change_authority": "HUMAN_REVIEW_REQUIRED_AND_NEW_EXECUTION_CONTEXT",
+    "routine_changelog_policy": "Routine development changes do not require a manual CHANGELOG.md update or a justification for omission. Git history and pull requests are the primary implementation history; changelog maintenance is optional for routine iterations. Release-specific record obligations remain governed by their contracts.",
     "governor_proportional_review_guidance": {
       "status": "PROPORTIONAL_REVIEW_GUIDANCE",
       "purpose": "Defines proportional Governor finding identity, release-scoped rights applicability, and the narrow conditional AI-output RISKS warning boundary without weakening human_review_required or release gates.",
@@ -3157,6 +3158,13 @@
     "runtime_suite": "tests/runtime",
     "cross_platform_workflow": ".github/workflows/cross-platform-validation.yml",
     "governance_workflow": ".github/workflows/governance-check.yml",
+    "ci_pipeline_optimization": {
+      "mutation_confidence_workflow": ".github/workflows/mutation-confidence.yml",
+      "mutation_confidence_behavior": "The retirement-targeted model and service mutation groups run concurrently with bounded per-group workers, isolated temporary workspaces, timing, propagated failures, and pip caching; selectors and evidence outputs remain intact.",
+      "validation_dependency_cache": ".github/workflows/validate.yml caches pip dependencies using requirements-dev.txt.",
+      "cross_platform_dependency_cache": ".github/workflows/cross-platform-validation.yml caches pip dependencies using requirements-dev.txt.",
+      "linux_runtime_coverage": "The required validate/runtime-tests job runs the full tests/runtime suite on Ubuntu, including test_runtime_core.py and test_adapter_contracts.py. Cross-platform Linux validation omits only that duplicate focused smoke invocation; macOS and Windows native jobs retain their full runtime suites."
+    },
     "governance_repository_memory_validator": "scripts/governance_check.py",
     "governance_repository_memory_validator_tests": "scripts/test_governance_check.py",
     "release_evidence_review_validator": "scripts/validate_release_evidence_review.py",
@@ -3312,6 +3320,7 @@
     "validation_evidence": "docs/validation/",
     "third_party_provenance": "docs/THIRD_PARTY_PROVENANCE.md",
     "third_party_provenance_machine": "machine/provenance/third-party.v1.json",
+    "routine_changelog_policy": "docs/CONTRIBUTING.md and docs/governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md",
     "merge_readiness": "docs/governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md",
     "murmurs": "docs/project/MURMURS_COMMUNICATION_BUDGET.md",
     "release_candidate_v1_6_0": "docs/releases/v1.6.0-integration-developer-experience-release-candidate.md",

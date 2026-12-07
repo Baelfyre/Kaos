@@ -98,7 +98,7 @@
     {"id": "required-timed-out", "check_overrides": {"Cross-platform Validation/native-windows-latest": {"conclusion": "timed_out"}}, "expected_disposition": "BLOCK"},
     {"id": "stale-head", "check_overrides": {"validate/runtime-tests": {"head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}, "expected_disposition": "STALE_EVIDENCE"},
     {"id": "red-main", "overrides": {"base_health": "RED"}, "expected_disposition": "REMEDIATE_BASELINE_FIRST"},
-    {"id": "changelog-missing", "overrides": {"changelog_required": true, "changelog_updated": false}, "expected_disposition": "BLOCK"},
+    {"id": "legacy-changelog-missing-is-optional", "overrides": {"changelog_required": true, "changelog_updated": false}, "expected_disposition": "READY_FOR_MERGE"},
     {"id": "head-not-reconfirmed", "overrides": {"head_reconfirmed": false}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
     {"id": "merge-conflict", "overrides": {"mergeable": false}, "expected_disposition": "BLOCK"},
     {"id": "mergeability-missing", "overrides": {"mergeable": null}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
