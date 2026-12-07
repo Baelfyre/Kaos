@@ -43,6 +43,7 @@ MCP_CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities"
 MCP_SERVER_INFO_META_KEY = "io.modelcontextprotocol/serverInfo"
 MCP_RUNTIME_IDENTITY_META_KEY = "io.orchestra/runtimeIdentity"
 MCP_EXECUTION_RECEIPT_META_KEY = "io.orchestra/executionReceipt"
+MCP_ROUTE_PLAN_META_KEY = "orchestra/routePlan"
 
 JSONRPC_PARSE_ERROR = -32700
 JSONRPC_INVALID_REQUEST = -32600
@@ -315,9 +316,56 @@ class McpToolTransport:
             "governance_status": governance_status,
         }
 
+    @staticmethod
+    def _route_plan_meta(result: ExecutionResult) -> dict[str, object] | None:
+        metadata = getattr(result.route, "metadata", None)
+        if not isinstance(metadata, Mapping):
+            return None
+        workflow = metadata.get("agentic_workflow_profile")
+        task_profile = metadata.get("agentic_task_profile")
+        if not isinstance(workflow, Mapping) or not isinstance(task_profile, Mapping):
+            return None
+        primary_owner = workflow.get("primary_owner")
+        sequence = workflow.get("sequence")
+        required = workflow.get("required_specialists")
+        domains = task_profile.get("authority_domains")
+        execution_mode = task_profile.get("execution_mode")
+        risk_level = task_profile.get("risk_level")
+        if (
+            not isinstance(primary_owner, str)
+            or not primary_owner.strip()
+            or not isinstance(sequence, (list, tuple))
+            or not isinstance(required, (list, tuple))
+            or not isinstance(domains, (list, tuple))
+            or not isinstance(execution_mode, str)
+            or not isinstance(risk_level, str)
+        ):
+            return None
+        return {
+            "schema_version": "orchestra.mcp-route-plan.v1",
+            "route_only": True,
+            "advisory_only": True,
+            "authorizes_execution": False,
+            "governance_clearance": False,
+            "profile_id": workflow.get("profile_id"),
+            "source_task_id": workflow.get("source_task_id"),
+            "primary_owner": primary_owner,
+            "required_specialists": [str(item) for item in required],
+            "sequence": [str(item) for item in sequence],
+            "authority_domains": [str(item) for item in domains],
+            "execution_mode": execution_mode,
+            "risk_level": risk_level,
+            "human_gate_required": bool(workflow.get("human_gate_required", False)),
+            "escalation_reasons": [str(item) for item in workflow.get("escalation_reasons", ())],
+            "selected_patterns": [str(item) for item in workflow.get("selected_patterns", ())],
+        }
+
     def _tool_result(self, result: ExecutionResult, executor: object | None = None) -> dict[str, object]:
         meta = self._response_meta()
         meta[MCP_EXECUTION_RECEIPT_META_KEY] = self._execution_receipt(result, executor)
+        route_plan = self._route_plan_meta(result)
+        if route_plan is not None:
+            meta[MCP_ROUTE_PLAN_META_KEY] = route_plan
         return {
             "resultType": "complete",
             "content": [{"type": "text", "text": result.output}],

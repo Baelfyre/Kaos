@@ -110,6 +110,47 @@
       ]
     },
     {
+      "domain": "VALIDATION",
+      "signals": [
+        "ci",
+        "ci/cd",
+        "ci tests",
+        "ci runtime",
+        "ci pipeline",
+        "ci optimization",
+        "ci workflow",
+        "redundant tests",
+        "test strategy",
+        "validation coverage",
+        "test coverage",
+        "coverage requirements",
+        "validation requirements",
+        "test requirements",
+        "mutation testing",
+        "qa strategy",
+        "validation gates"
+      ]
+    },
+    {
+      "domain": "TRANSITION",
+      "signals": [
+        "handoff continuity",
+        "evidence freshness",
+        "merge readiness",
+        "branch drift",
+        "continuity review"
+      ]
+    },
+    {
+      "domain": "COORDINATION",
+      "signals": [
+        "coordinate conflicting",
+        "cross-specialist coordination",
+        "cross-layer contract",
+        "re-entry recommendation"
+      ]
+    },
+    {
       "domain": "ADVERSARIAL",
       "signals": [
         "chaos test",
@@ -118,6 +159,7 @@
         "fuzzing",
         "adversarial",
         "resilience test",
+        "resilience scenario",
         "negative live execution"
       ]
     }
@@ -230,7 +272,19 @@
       "without merging",
       "without running",
       "without assessing",
-      "without executing"
+      "without executing",
+      "no edits",
+      "no external writes",
+      "no effectful",
+      "no permission",
+      "no config changes",
+      "no permission/config",
+      "no changes",
+      "no modifications",
+      "no mutations",
+      "no deployment",
+      "no merge",
+      "no release"
     ],
     "hypothetical_prefixes": [
       "what would happen if",
