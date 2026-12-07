@@ -3111,6 +3111,8 @@
     "developer_portal": "docs/developer/README.md",
     "developer_portal_catalog": "machine/developer-portal/catalog.v1.json",
     "mcp_transport": "docs/developer/MCP_STDIO_TRANSPORT.md",
+    "mcp_advisory_route_plan_meta": "orchestra/routePlan",
+    "codex_advisory_route_plan": "adapters/codex/route_plan.py",
     "mcp_stdio_quickstart": "python scripts/mcp_server.py --adapter codex",
     "supported_hosts": [
       "codex",
