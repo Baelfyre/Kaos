@@ -105,8 +105,10 @@ jobs:
           run_report codex_export python adapters/codex/validate_codex_export.py
           run_report runtime_guardrail python scripts/runtime_guardrail.py --enabled --enforce
 
-          if [ "${{ runner.os }}" != "Linux" ]; then
-            run_report runtime_tests python -m pytest tests/runtime -q
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            run_report runtime_tests python scripts/validation/run_parallel_pytest_shards.py --test-dir tests/runtime --shards 4
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            run_report runtime_tests python scripts/validation/run_parallel_pytest_shards.py --test-dir tests/runtime --shards 3
           fi
 
           python -m json.tool plugin.json > /dev/null
