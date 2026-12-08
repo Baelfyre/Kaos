@@ -134,7 +134,6 @@ jobs:
             target_output="$artifact_root/${label}-target-${target_index}-run.txt"
             target_results="$artifact_root/${label}-target-${target_index}-results.txt"
 
-            rm -rf "$workspace"
             mkdir -p "$workspace"
             git archive "$SOURCE_HEAD_SHA" | tar -x -C "$workspace"
             archive_code=$?
