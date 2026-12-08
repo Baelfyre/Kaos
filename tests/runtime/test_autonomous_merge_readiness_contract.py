@@ -222,3 +222,29 @@ def test_unknown_required_check_status_fails_closed():
     snapshot = copy.deepcopy(data["base_snapshot"])
     snapshot["checks"][0]["status"] = "mystery"
     assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+
+
+def test_code_scanning_and_trusted_app_id_protection():
+    for case_id in (
+        "wrong-ruleset-app-id",
+        "missing-code-scanning-rule",
+        "weakened-code-scanning-threshold",
+        "missing-managed-codeql-language",
+        "spoofed-check-app-id",
+        "missing-check-app-id",
+        "failed-code-scanning",
+        "spoofed-code-scanning-app-id",
+        "incomplete-code-scanning-languages",
+    ):
+        _, snapshot = pre_case(case_id)
+        assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+
+    for case_id in ("missing-code-scanning-evidence", "in-progress-code-scanning"):
+        _, snapshot = pre_case(case_id)
+        assert validator.evaluate_pre_merge(snapshot) == "WAIT_FOR_EVIDENCE"
+
+    _, stale_cs = pre_case("stale-code-scanning-head")
+    assert validator.evaluate_pre_merge(stale_cs) == "STALE_EVIDENCE"
+
+    _, reordered = pre_case("reordered-managed-codeql-languages")
+    assert validator.evaluate_pre_merge(reordered) == "READY_FOR_MERGE"

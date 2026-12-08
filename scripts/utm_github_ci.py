@@ -13,6 +13,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 API_BASE = "https://api.github.com/repos/Baelfyre/Kaos"
+REPOSITORY_FULL_NAME = "Baelfyre/Kaos"
+MANAGED_CODEQL_PATH = "dynamic/github-code-scanning/codeql"
+MANAGED_CODEQL_EVENT = "dynamic"
 REQUIRED_JOBS: dict[str, frozenset[str]] = {
     "validate": frozenset({"validate", "runtime-tests"}),
     "Cross-platform Validation": frozenset({
@@ -21,6 +24,17 @@ REQUIRED_JOBS: dict[str, frozenset[str]] = {
     "CodeQL": frozenset({"Analyze (python)", "Analyze (actions)"}),
     "Governance Check": frozenset({"governance-check"}),
 }
+
+
+def _run_matches_repository(run: dict[str, Any]) -> bool:
+    repo = run.get("repository")
+    if not isinstance(repo, dict) or repo.get("full_name") != REPOSITORY_FULL_NAME:
+        return False
+    head_repo = run.get("head_repository")
+    if head_repo is not None:
+        if not isinstance(head_repo, dict) or head_repo.get("full_name") != REPOSITORY_FULL_NAME:
+            return False
+    return True
 
 def _get(path: str) -> dict[str, Any]:
     if not path.startswith("/actions/") or ".." in path or "://" in path:
@@ -66,21 +80,17 @@ def verify_public_pr_ci(sha: str, branch: str, *, fetch=_get) -> dict[str, Any]:
             if name == "CodeQL":
                 candidates = [
                     run for run in runs if isinstance(run, dict)
-                    and (
-                        run.get("path") == "dynamic/github-code-scanning/codeql"
-                        or run.get("name") == "CodeQL"
-                    )
+                    and run.get("path") == MANAGED_CODEQL_PATH
+                    and run.get("event") == MANAGED_CODEQL_EVENT
                     and run.get("head_sha") == sha
-                    and (
-                        (run.get("event") == "dynamic")
-                        or (run.get("event") == "pull_request" and run.get("head_branch") == branch)
-                    )
+                    and _run_matches_repository(run)
                 ]
             else:
                 candidates = [
                     run for run in runs if isinstance(run, dict)
                     and run.get("name") == name and run.get("event") == "pull_request"
                     and run.get("head_branch") == branch and run.get("head_sha") == sha
+                    and _run_matches_repository(run)
                 ]
             if not candidates:
                 result["missing_or_failed"].append(f"{name}:NOT_RUN")
@@ -104,7 +114,7 @@ def verify_public_pr_ci(sha: str, branch: str, *, fetch=_get) -> dict[str, Any]:
                 )
             jobs_data = fetch(f"/actions/runs/{run_id}/jobs?per_page=100")
             jobs = jobs_data.get("jobs")
-            if not isinstance(jobs, list) or int(jobs_data.get("total_count", 0)) > 100:
+            if not isinstance(jobs, list) or int(jobs_data.get("total_count", len(jobs))) > len(jobs):
                 raise ValueError("GitHub job inventory missing or incomplete")
             for job_name in sorted(required_jobs):
                 matches = [

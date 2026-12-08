@@ -3030,7 +3030,14 @@
       "mergeable": true,
       "mergeable_state": "clean",
       "expected_head_protection": true,
-      "governed_bypass_allowed": false
+      "governed_bypass_allowed": false,
+      "required_status_check_app_id": 15368,
+      "code_scanning_protection": {
+        "tool": "CodeQL",
+        "alerts_threshold": "errors",
+        "security_alerts_threshold": "high_or_higher",
+        "summary_app_id": 57789
+      }
     },
     "effective_authority_model": "selected_profile INTERSECTION explicit_grant INTERSECTION repository_policy INTERSECTION host_capability INTERSECTION current_phase INTERSECTION current_evidence",
     "transition_dispositions": [

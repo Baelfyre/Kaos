@@ -67,7 +67,7 @@ Analyze (python)
 Analyze (actions)
 ```
 
-Each required status context must appear exactly once. Duplicate required contexts or reintroduction of retired required contexts are policy drift and block ordinary autonomous merge readiness until reconciled.
+Each required status context must appear exactly once, bound to the trusted GitHub Actions `integration_id` (`15368`). Duplicate required contexts, untrusted integration IDs, weakened native CodeQL code-scanning thresholds (`alerts_threshold: errors`, `security_alerts_threshold: high_or_higher`), missing managed CodeQL languages (`python`, `actions`), or reintroduction of retired required contexts are policy drift and block ordinary autonomous merge readiness until reconciled.
 
 The bypass list is intentionally retained as repository-operational capability. It is non-authorizing for governed autonomous progression unless a separate explicit bypass authority is granted. Ordinary autonomous merge execution records `bypass_used=false`.
 
@@ -104,7 +104,7 @@ The canonical exact required-check inventory is:
 | CodeQL | `Analyze (python)` |
 | CodeQL | `Analyze (actions)` |
 
-Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. Native GitHub CodeQL code-scanning protection (`errors` and `high_or_higher` security alerts) also gates merges alongside these eight required contexts.
+Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. Native GitHub CodeQL code-scanning protection (`errors` and `high_or_higher` security alerts, summary check `CodeQL` from `app_id: 57789`, covering `python` and `actions`) also gates merges alongside these eight required contexts (`app_id: 15368`).
 
 Repository rules may become stricter and require additional checks. Additional required checks must also pass; this table is the maintainer-approved exact profile for the current Orchestra ruleset and must be reconciled whenever the live ruleset changes.
 

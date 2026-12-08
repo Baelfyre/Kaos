@@ -18,12 +18,16 @@ def valid_fetch(path: str):
                     "id": i, "name": "PR #1021", "path": "dynamic/github-code-scanning/codeql",
                     "event": "dynamic", "head_sha": SHA, "head_branch": "refs/pull/1021/head",
                     "status": "completed", "conclusion": "success", "run_attempt": 1,
+                    "repository": {"full_name": "Baelfyre/Kaos"},
+                    "head_repository": {"full_name": "Baelfyre/Kaos"},
                 })
             else:
                 runs.append({
                     "id": i, "name": name, "event": "pull_request",
                     "head_sha": SHA, "head_branch": BRANCH, "status": "completed",
                     "conclusion": "success", "run_attempt": 1,
+                    "repository": {"full_name": "Baelfyre/Kaos"},
+                    "head_repository": {"full_name": "Baelfyre/Kaos"},
                 })
         return {"workflow_runs": runs}
     run_id = int(path.split("/")[3])
@@ -143,6 +147,8 @@ def test_latest_run_supersedes_older_successful_rerun():
                 "event": "pull_request", "head_sha": SHA, "head_branch": BRANCH,
                 "status": "completed", "conclusion": "failure",
                 "run_attempt": 1, "run_number": 11,
+                "repository": {"full_name": "Baelfyre/Kaos"},
+                "head_repository": {"full_name": "Baelfyre/Kaos"},
             })
             return data
         if path.startswith("/actions/runs/900/"):
@@ -167,3 +173,88 @@ def test_incomplete_workflow_inventory_fails_closed():
     record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=paginated)
     assert record["status"] == "BLOCKED"
     assert any("API_UNVERIFIED" in x for x in record["missing_or_failed"])
+
+
+def test_spoofed_pr_codeql_workflow_name_rejected():
+    def spoofed(path):
+        data = valid_fetch(path)
+        if path.startswith("/actions/runs?"):
+            data["workflow_runs"] = [
+                {
+                    "id": 200, "name": "CodeQL", "path": ".github/workflows/codeql.yml",
+                    "event": "pull_request", "head_sha": SHA, "head_branch": BRANCH,
+                    "status": "completed", "conclusion": "success", "run_attempt": 1,
+                    "repository": {"full_name": "Baelfyre/Kaos"},
+                    "head_repository": {"full_name": "Baelfyre/Kaos"},
+                } if r.get("path") == ci.MANAGED_CODEQL_PATH else r
+                for r in data["workflow_runs"]
+            ]
+        return data
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=spoofed)
+    assert record["status"] == "PENDING"
+    assert "CodeQL:NOT_RUN" in record["missing_or_failed"]
+
+
+def test_dynamic_codeql_wrong_path_or_wrong_event_rejected():
+    def wrong_path(path):
+        data = valid_fetch(path)
+        if path.startswith("/actions/runs?"):
+            for r in data["workflow_runs"]:
+                if r.get("path") == ci.MANAGED_CODEQL_PATH:
+                    r["name"] = "CodeQL"
+                    r["path"] = "dynamic/custom/codeql"
+        return data
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=wrong_path)
+    assert record["status"] == "PENDING"
+    assert "CodeQL:NOT_RUN" in record["missing_or_failed"]
+
+    def wrong_event(path):
+        data = valid_fetch(path)
+        if path.startswith("/actions/runs?"):
+            for r in data["workflow_runs"]:
+                if r.get("path") == ci.MANAGED_CODEQL_PATH:
+                    r["event"] = "pull_request"
+        return data
+    record2 = ci.verify_public_pr_ci(SHA, BRANCH, fetch=wrong_event)
+    assert record2["status"] == "PENDING"
+    assert "CodeQL:NOT_RUN" in record2["missing_or_failed"]
+
+
+def test_wrong_or_missing_repository_rejected():
+    def wrong_repo(path):
+        data = valid_fetch(path)
+        if path.startswith("/actions/runs?"):
+            data["workflow_runs"][0]["repository"] = {"full_name": "Attacker/Kaos"}
+            data["workflow_runs"][1]["head_repository"] = {"full_name": "Fork/Kaos"}
+            data["workflow_runs"][2]["repository"] = None
+        return data
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=wrong_repo)
+    assert record["status"] == "PENDING"
+    assert sum("NOT_RUN" in x for x in record["missing_or_failed"]) >= 3
+
+
+def test_newer_failed_dynamic_codeql_supersedes_older_success():
+    codeql_idx = list(ci.REQUIRED_JOBS).index("CodeQL")
+    old_id = 100 + codeql_idx
+    def newer_fail(path):
+        if path.startswith("/actions/runs?"):
+            data = valid_fetch(path)
+            for r in data["workflow_runs"]:
+                if r["id"] == old_id:
+                    r["run_number"] = 5
+            data["workflow_runs"].append({
+                "id": 999, "name": "PR #1021", "path": ci.MANAGED_CODEQL_PATH,
+                "event": "dynamic", "head_sha": SHA, "head_branch": "refs/pull/1021/head",
+                "status": "completed", "conclusion": "failure", "run_attempt": 1, "run_number": 6,
+                "repository": {"full_name": "Baelfyre/Kaos"},
+                "head_repository": {"full_name": "Baelfyre/Kaos"},
+            })
+            return data
+        if path.startswith("/actions/runs/999/jobs"):
+            jobs = [{"id": j, "name": n, "status": "completed", "conclusion": "failure", "head_sha": SHA}
+                    for j, n in enumerate(ci.REQUIRED_JOBS["CodeQL"], start=1)]
+            return {"jobs": jobs, "total_count": len(jobs)}
+        return valid_fetch(path)
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=newer_fail)
+    assert record["status"] != "PASS"
+    assert any("CodeQL:failure" in x for x in record["missing_or_failed"])

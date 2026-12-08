@@ -46,17 +46,31 @@ MAT_PR = pr(11, MATERIALIZE_REF, BASE, "feature/source", SOURCE, merged=True, me
 CANONICAL_PR = pr(12, "main", BASE, MATERIALIZE_REF, CARRIER, merged=True, merge_sha=CANONICAL)
 
 CHECKS = [
-    {"name": name, "status": "completed", "conclusion": "success"}
-    for name in mod.REQUIRED_SOURCE_CHECKS
-] + [{"name": "CodeQL", "status": "completed", "conclusion": "success"}]
+    {"id": idx, "name": name, "head_sha": SOURCE, "status": "completed", "conclusion": "success", "app": {"id": 15368}}
+    for idx, name in enumerate(mod.REQUIRED_SOURCE_CHECKS, start=10)
+] + [{"id": 99, "name": "CodeQL", "head_sha": SOURCE, "status": "completed", "conclusion": "success", "app": {"id": 57789}}]
 
 RUNS = [
-    {"name": "validate", "status": "completed", "conclusion": "success"},
-    {"name": "Governance Check", "status": "completed", "conclusion": "success"},
+    {"id": 201, "name": "validate", "head_sha": SOURCE, "status": "completed", "conclusion": "success"},
+    {"id": 202, "name": "Governance Check", "head_sha": SOURCE, "status": "completed", "conclusion": "success"},
+]
+
+DYNAMIC_RUNS = [
+    {
+        "id": 500,
+        "name": "PR #10",
+        "path": "dynamic/github-code-scanning/codeql",
+        "event": "dynamic",
+        "head_sha": SOURCE,
+        "run_number": 1,
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+    }
 ]
 
 
-def api_fixture(*, source_tree=TREE, carrier_tree=TREE, canonical_tree=TREE, carrier_verified=True, source_checks=None):
+def api_fixture(*, source_tree=TREE, carrier_tree=TREE, canonical_tree=TREE, carrier_verified=True, source_checks=None, dynamic_runs=None):
     return {
         f"/git/commits/{SOURCE}": {"tree": {"sha": source_tree}, "parents": [{"sha": BASE}], "verification": {"verified": False, "reason": "unsigned"}},
         f"/git/commits/{CARRIER}": {"tree": {"sha": carrier_tree}, "parents": [{"sha": BASE}], "verification": {"verified": carrier_verified, "reason": "valid" if carrier_verified else "unsigned"}},
@@ -68,6 +82,7 @@ def api_fixture(*, source_tree=TREE, carrier_tree=TREE, canonical_tree=TREE, car
         "/pulls/12/files?per_page=100": [{"filename": "scripts/example.py"}, {"filename": "README.json"}],
         f"/commits/{SOURCE}/check-runs?per_page=100": {"check_runs": source_checks if source_checks is not None else CHECKS},
         f"/actions/runs?head_sha={SOURCE}&event=pull_request&per_page=100": {"workflow_runs": RUNS},
+        f"/actions/runs?head_sha={SOURCE}&event=dynamic&per_page=100": {"workflow_runs": dynamic_runs if dynamic_runs is not None else DYNAMIC_RUNS},
     }
 
 
@@ -127,7 +142,7 @@ class PromotionAttestationTests(unittest.TestCase):
     def test_spoofed_check_app_id_and_failed_codeql_fail_closed(self):
         event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
         spoofed = [
-            {**run, "app": {"id": 99999}} if run["name"] == "Analyze (python)" else {**run, "app": {"id": 15368}}
+            {**run, "app": {"id": 99999}} if run["name"] == "Analyze (python)" else dict(run)
             for run in CHECKS
         ]
         with self.assertRaises(mod.PromotionAttestationError):
@@ -147,6 +162,64 @@ class PromotionAttestationTests(unittest.TestCase):
                 event,
                 get=getter(api_fixture(source_checks=failed_codeql)),
             )
+
+    def test_missing_malformed_or_confused_app_id_fails_closed(self):
+        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
+        for bad_app in (None, "github-actions", {}, {"id": None}, {"id": "15368"}):
+            bad_checks = [
+                {k: v for k, v in run.items() if k != "app"} if bad_app is None and run["name"] == "validate"
+                else ({**run, "app": bad_app} if run["name"] == "validate" else dict(run))
+                for run in CHECKS
+            ]
+            with self.assertRaises(mod.PromotionAttestationError):
+                mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=bad_checks)))
+
+        # CodeQL summary check must use app 57789, never 15368
+        confused = [
+            {**run, "app": {"id": 15368}} if run["name"] == "CodeQL" else dict(run)
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=confused)))
+
+        # Missing CodeQL summary check fails closed
+        no_codeql = [dict(run) for run in CHECKS if run["name"] != "CodeQL"]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=no_codeql)))
+
+    def test_stale_head_newer_failure_and_duplicate_id_fail_closed(self):
+        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
+        stale = [
+            {**run, "head_sha": BASE} if run["name"] == "validate" else dict(run)
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=stale)))
+
+        # Newer failed check run supersedes older successful check run
+        superseded = [dict(run) for run in CHECKS] + [
+            {"id": 999, "name": "validate", "head_sha": SOURCE, "status": "completed", "conclusion": "failure", "app": {"id": 15368}}
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=superseded)))
+
+        # Duplicate check run ID fails closed
+        dup_id = [dict(run) for run in CHECKS] + [dict(CHECKS[0])]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(source_checks=dup_id)))
+
+    def test_missing_or_failed_dynamic_codeql_workflow_fails_closed(self):
+        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(dynamic_runs=[])))
+
+        failed_dyn = [{**DYNAMIC_RUNS[0], "conclusion": "failure"}]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(dynamic_runs=failed_dyn)))
+
+        wrong_path_dyn = [{**DYNAMIC_RUNS[0], "name": "CodeQL", "path": "dynamic/custom/codeql"}]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode("pull_request", event, get=getter(api_fixture(dynamic_runs=wrong_path_dyn)))
 
     def test_failed_required_source_check_fails_closed(self):
         event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
@@ -159,30 +232,6 @@ class PromotionAttestationTests(unittest.TestCase):
                 "pull_request",
                 event,
                 get=getter(api_fixture(source_checks=checks)),
-            )
-
-    def test_spoofed_check_app_id_and_failed_codeql_fail_closed(self):
-        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
-        spoofed = [
-            {**run, "app": {"id": 99999}} if run["name"] == "Analyze (python)" else {**run, "app": {"id": 15368}}
-            for run in CHECKS
-        ]
-        with self.assertRaises(mod.PromotionAttestationError):
-            mod.determine_mode(
-                "pull_request",
-                event,
-                get=getter(api_fixture(source_checks=spoofed)),
-            )
-
-        failed_codeql = [
-            {**run, "conclusion": "failure"} if run["name"] == "CodeQL" else dict(run)
-            for run in CHECKS
-        ]
-        with self.assertRaises(mod.PromotionAttestationError):
-            mod.determine_mode(
-                "pull_request",
-                event,
-                get=getter(api_fixture(source_checks=failed_codeql)),
             )
 
     def test_canonical_push_reuses_same_tree_assurance(self):

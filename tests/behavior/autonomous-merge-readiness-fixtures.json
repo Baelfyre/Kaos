@@ -25,6 +25,13 @@
     "require_branches_up_to_date": true,
     "block_force_pushes": true,
     "restrict_deletions": true,
+    "required_status_check_app_id": 15368,
+    "code_scanning_protection": {
+      "tool": "CodeQL",
+      "alerts_threshold": "errors",
+      "security_alerts_threshold": "high_or_higher"
+    },
+    "managed_codeql_languages": ["python", "actions"],
     "required_status_contexts": [
       "governance-check",
       "validate",
@@ -63,6 +70,13 @@
       "require_branches_up_to_date": true,
       "block_force_pushes": true,
       "restrict_deletions": true,
+      "required_status_check_app_id": 15368,
+      "code_scanning_protection": {
+        "tool": "CodeQL",
+        "alerts_threshold": "errors",
+        "security_alerts_threshold": "high_or_higher"
+      },
+      "managed_codeql_languages": ["python", "actions"],
       "required_status_contexts": [
         "governance-check",
         "validate",
@@ -74,15 +88,23 @@
         "Analyze (actions)"
       ]
     },
+    "code_scanning": {
+      "tool": "CodeQL",
+      "app_id": 57789,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "completed",
+      "conclusion": "success",
+      "languages": ["python", "actions"]
+    },
     "checks": [
-      {"workflow": "Governance Check", "job": "governance-check", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "validate", "job": "validate", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "validate", "job": "runtime-tests", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "Cross-platform Validation", "job": "native-windows-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "Cross-platform Validation", "job": "native-ubuntu-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "Cross-platform Validation", "job": "native-macos-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "CodeQL", "job": "Analyze (python)", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "CodeQL", "job": "Analyze (actions)", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"}
+      {"workflow": "Governance Check", "job": "governance-check", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "validate", "job": "validate", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "validate", "job": "runtime-tests", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "Cross-platform Validation", "job": "native-windows-latest", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "Cross-platform Validation", "job": "native-ubuntu-latest", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "Cross-platform Validation", "job": "native-macos-latest", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "CodeQL", "job": "Analyze (python)", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "CodeQL", "job": "Analyze (actions)", "app_id": 15368, "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"}
     ]
   },
   "pre_merge_cases": [
@@ -123,7 +145,20 @@
     {"id": "retired-codeql-compatibility-context", "ruleset_overrides": {"required_status_contexts": ["governance-check", "validate", "runtime-tests", "native-windows-latest", "native-ubuntu-latest", "native-macos-latest", "Compatibility CodeQL (python)"]}, "expected_disposition": "BLOCK"},
     {"id": "selected-rebase", "overrides": {"selected_merge_method": "rebase"}, "expected_disposition": "BLOCK"},
     {"id": "signature-rule-enabled", "ruleset_overrides": {"require_signed_commits": true}, "expected_disposition": "BLOCK"},
-    {"id": "bypass-used", "overrides": {"bypass_used": true}, "expected_disposition": "BLOCK"}
+    {"id": "bypass-used", "overrides": {"bypass_used": true}, "expected_disposition": "BLOCK"},
+    {"id": "wrong-ruleset-app-id", "ruleset_overrides": {"required_status_check_app_id": 99999}, "expected_disposition": "BLOCK"},
+    {"id": "missing-code-scanning-rule", "ruleset_overrides": {"code_scanning_protection": null}, "expected_disposition": "BLOCK"},
+    {"id": "weakened-code-scanning-threshold", "ruleset_overrides": {"code_scanning_protection": {"tool": "CodeQL", "alerts_threshold": "none", "security_alerts_threshold": "critical"}}, "expected_disposition": "BLOCK"},
+    {"id": "missing-managed-codeql-language", "ruleset_overrides": {"managed_codeql_languages": ["python"]}, "expected_disposition": "BLOCK"},
+    {"id": "reordered-managed-codeql-languages", "ruleset_overrides": {"managed_codeql_languages": ["actions", "python"]}, "expected_disposition": "READY_FOR_MERGE"},
+    {"id": "spoofed-check-app-id", "check_overrides": {"CodeQL/Analyze (python)": {"app_id": 99999}}, "expected_disposition": "BLOCK"},
+    {"id": "missing-check-app-id", "check_overrides": {"validate/validate": {"app_id": null}}, "expected_disposition": "BLOCK"},
+    {"id": "missing-code-scanning-evidence", "overrides": {"code_scanning": null}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
+    {"id": "in-progress-code-scanning", "code_scanning_overrides": {"status": "in_progress", "conclusion": null}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
+    {"id": "stale-code-scanning-head", "code_scanning_overrides": {"head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, "expected_disposition": "STALE_EVIDENCE"},
+    {"id": "failed-code-scanning", "code_scanning_overrides": {"conclusion": "failure"}, "expected_disposition": "BLOCK"},
+    {"id": "spoofed-code-scanning-app-id", "code_scanning_overrides": {"app_id": 15368}, "expected_disposition": "BLOCK"},
+    {"id": "incomplete-code-scanning-languages", "code_scanning_overrides": {"languages": ["python"]}, "expected_disposition": "BLOCK"}
   ],
   "post_merge_cases": [
     {
