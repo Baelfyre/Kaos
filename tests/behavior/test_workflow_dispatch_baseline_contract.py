@@ -18,7 +18,6 @@ WORKFLOW_PATHS = (
     ".github/workflows/validate.yml",
     ".github/workflows/cross-platform-validation.yml",
     ".github/workflows/governance-check.yml",
-    ".github/workflows/required-analysis-compat.yml",
 )
 VALID_BINDING = (
     "github.event_name == 'workflow_dispatch' "

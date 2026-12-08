@@ -63,10 +63,11 @@ runtime-tests
 native-windows-latest
 native-ubuntu-latest
 native-macos-latest
-Compatibility CodeQL (python)
+Analyze (python)
+Analyze (actions)
 ```
 
-Each required status context must appear exactly once. Duplicate required contexts or reintroduction of retired required contexts are policy drift and block ordinary autonomous merge readiness until reconciled.
+Each required status context must appear exactly once, bound to the trusted GitHub Actions `integration_id` (`15368`). Duplicate required contexts, untrusted integration IDs, weakened native CodeQL code-scanning thresholds (`alerts_threshold: errors`, `security_alerts_threshold: high_or_higher`), missing managed CodeQL languages (`python`, `actions`), or reintroduction of retired required contexts are policy drift and block ordinary autonomous merge readiness until reconciled.
 
 The bypass list is intentionally retained as repository-operational capability. It is non-authorizing for governed autonomous progression unless a separate explicit bypass authority is granted. Ordinary autonomous merge execution records `bypass_used=false`.
 
@@ -82,7 +83,6 @@ A pre-merge snapshot must bind all evidence to one exact current PR head SHA and
 - the live `Protect main` profile, including the exact required status-context inventory;
 - selected merge method;
 - whether bypass was used;
-- changelog freshness when significant paths changed;
 - unresolved blocking findings;
 - unresolved review-thread count;
 - GitHub's boolean `mergeable` value;
@@ -101,9 +101,10 @@ The canonical exact required-check inventory is:
 | Cross-platform Validation | `native-windows-latest` |
 | Cross-platform Validation | `native-ubuntu-latest` |
 | Cross-platform Validation | `native-macos-latest` |
-| Required Analysis Compatibility | `Compatibility CodeQL (python)` |
+| CodeQL | `Analyze (python)` |
+| CodeQL | `Analyze (actions)` |
 
-Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. In particular, `Analyze (actions)` and `Analyze (python)` are not part of the current required merge profile.
+Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. Native GitHub CodeQL code-scanning protection (`errors` and `high_or_higher` security alerts, summary check `CodeQL` from `app_id: 57789`, covering `python` and `actions`) also gates merges alongside these eight required contexts (`app_id: 15368`).
 
 Repository rules may become stricter and require additional checks. Additional required checks must also pass; this table is the maintainer-approved exact profile for the current Orchestra ruleset and must be reconciled whenever the live ruleset changes.
 
@@ -122,7 +123,6 @@ SKIPPED_REQUIRED_CHECK = BLOCK
 RED_CANONICAL_BASELINE = REMEDIATE_BASELINE_FIRST
 UNRESOLVED_BLOCKER = BLOCK
 UNRESOLVED_REVIEW_THREAD = BLOCK
-REQUIRED_CHANGELOG_MISSING = BLOCK
 RULESET_PROFILE_DRIFT = BLOCK
 DUPLICATE_REQUIRED_STATUS_CONTEXT = BLOCK
 RETIRED_REQUIRED_STATUS_CONTEXT = BLOCK
@@ -179,9 +179,9 @@ red canonical baseline -> REMEDIATE_BASELINE_FIRST
 
 A low-risk documentation-only next phase cannot bypass a failure inherited from an earlier merge.
 
-## Changelog Freshness
+## Routine Changelog Policy
 
-When repository governance classifies changed paths as significant, `CHANGELOG.md` must be updated in the same change set. A later release consolidation does not satisfy a current strict changelog gate unless the gate itself explicitly permits that behavior.
+Routine development changes do not require a manual `CHANGELOG.md` update or a justification for omitting one. Git history and pull requests are the primary implementation history, and changelog maintenance is optional for routine iterations. Release-facing summaries and separately scoped evidence obligations remain governed by their own contracts.
 
 ## Squash-Merge Verification
 
@@ -287,4 +287,4 @@ The executable contract is:
 - `tests/behavior/autonomous-merge-readiness-fixtures.json`
 - `tests/runtime/test_autonomous_merge_readiness_contract.py`
 
-The v4 fixtures intentionally cover missing check data, pending jobs, failed governance/runtime/cross-platform/required-analysis checks, stale heads, red baseline progression, changelog omission, boolean mergeability misuse, missing and unknown mergeable state, blocked/behind/dirty/unstable mergeable states, ruleset drift, duplicate required status contexts, retired required contexts, unauthorized bypass use, non-Squash merge selection, unresolved review threads, pre-merge gate preservation, tree mismatch, parent drift, optional unsigned canonical commits, and unverified post-merge state.
+The v4 fixtures intentionally cover missing check data, pending jobs, failed governance/runtime/cross-platform/required-analysis checks, stale heads, red baseline progression, ignored legacy changelog omission fields, boolean mergeability misuse, missing and unknown mergeable state, blocked/behind/dirty/unstable mergeable states, ruleset drift, duplicate required status contexts, retired required contexts, unauthorized bypass use, non-Squash merge selection, unresolved review threads, pre-merge gate preservation, tree mismatch, parent drift, optional unsigned canonical commits, and unverified post-merge state.

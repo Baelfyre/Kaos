@@ -13,7 +13,8 @@ REQUIRED_CHECKS = (
     ("Cross-platform Validation", "native-windows-latest"),
     ("Cross-platform Validation", "native-ubuntu-latest"),
     ("Cross-platform Validation", "native-macos-latest"),
-    ("Required Analysis Compatibility", "Compatibility CodeQL (python)"),
+    ("CodeQL", "Analyze (python)"),
+    ("CodeQL", "Analyze (actions)"),
 )
 
 REQUIRED_STATUS_CONTEXTS = (
@@ -23,8 +24,18 @@ REQUIRED_STATUS_CONTEXTS = (
     "native-windows-latest",
     "native-ubuntu-latest",
     "native-macos-latest",
-    "Compatibility CodeQL (python)",
+    "Analyze (python)",
+    "Analyze (actions)",
 )
+
+REQUIRED_STATUS_CHECK_APP_ID = 15368
+CODE_SCANNING_APP_ID = 57789
+EXPECTED_CODE_SCANNING_PROTECTION = {
+    "tool": "CodeQL",
+    "alerts_threshold": "errors",
+    "security_alerts_threshold": "high_or_higher",
+}
+EXPECTED_MANAGED_CODEQL_LANGUAGES = ("python", "actions")
 
 EXPECTED_RULESET = {
     "required_approvals": 0,
@@ -41,6 +52,9 @@ EXPECTED_RULESET = {
     "require_branches_up_to_date": True,
     "block_force_pushes": True,
     "restrict_deletions": True,
+    "required_status_check_app_id": REQUIRED_STATUS_CHECK_APP_ID,
+    "code_scanning_protection": dict(EXPECTED_CODE_SCANNING_PROTECTION),
+    "managed_codeql_languages": list(EXPECTED_MANAGED_CODEQL_LANGUAGES),
     "required_status_contexts": list(REQUIRED_STATUS_CONTEXTS),
 }
 
@@ -73,10 +87,24 @@ def ruleset_matches(snapshot):
         return False
 
     for key, value in EXPECTED_RULESET.items():
-        if key == "required_status_contexts":
+        if key in {"required_status_contexts", "required_status_check_app_id", "code_scanning_protection", "managed_codeql_languages"}:
             continue
         if ruleset.get(key) != value:
             return False
+
+    app_id = ruleset.get("required_status_check_app_id")
+    if type(app_id) is not int or app_id != REQUIRED_STATUS_CHECK_APP_ID:
+        return False
+
+    cs_protection = ruleset.get("code_scanning_protection")
+    if not isinstance(cs_protection, dict) or cs_protection != EXPECTED_CODE_SCANNING_PROTECTION:
+        return False
+
+    langs = ruleset.get("managed_codeql_languages")
+    if not isinstance(langs, list) or len(langs) != len(set(langs)):
+        return False
+    if set(langs) != set(EXPECTED_MANAGED_CODEQL_LANGUAGES):
+        return False
 
     contexts = ruleset.get("required_status_contexts")
     if not isinstance(contexts, list):
@@ -128,9 +156,6 @@ def evaluate_pre_merge(snapshot):
     if snapshot.get("unresolved_review_threads", 0) != 0:
         return "BLOCK"
 
-    if snapshot.get("changelog_required") and not snapshot.get("changelog_updated"):
-        return "BLOCK"
-
     mergeability_disposition = evaluate_mergeability(snapshot)
     if mergeability_disposition is not None:
         return mergeability_disposition
@@ -154,6 +179,10 @@ def evaluate_pre_merge(snapshot):
         if check is None:
             return "WAIT_FOR_EVIDENCE"
 
+        app_id = check.get("app_id")
+        if type(app_id) is not int or app_id != REQUIRED_STATUS_CHECK_APP_ID:
+            return "BLOCK"
+
         if str(check.get("head_sha", "")) != current_head:
             return "STALE_EVIDENCE"
 
@@ -165,6 +194,33 @@ def evaluate_pre_merge(snapshot):
 
         if check.get("conclusion") != PASS_CONCLUSION:
             return "BLOCK"
+
+    cs = snapshot.get("code_scanning")
+    if cs is None:
+        return "WAIT_FOR_EVIDENCE"
+    if not isinstance(cs, dict):
+        return "BLOCK"
+    if cs.get("tool") != "CodeQL":
+        return "BLOCK"
+    cs_app_id = cs.get("app_id")
+    if type(cs_app_id) is not int or cs_app_id != CODE_SCANNING_APP_ID:
+        return "BLOCK"
+    if str(cs.get("head_sha", "")) != current_head:
+        return "STALE_EVIDENCE"
+    cs_status = str(cs.get("status", ""))
+    if cs_status not in CHECK_STATUSES:
+        return "BLOCK"
+    if cs_status != "completed":
+        return "WAIT_FOR_EVIDENCE"
+    if cs.get("conclusion") != PASS_CONCLUSION:
+        return "BLOCK"
+    cs_langs = cs.get("languages")
+    if (
+        not isinstance(cs_langs, list)
+        or len(cs_langs) != len(set(cs_langs))
+        or set(cs_langs) != set(EXPECTED_MANAGED_CODEQL_LANGUAGES)
+    ):
+        return "BLOCK"
 
     return "READY_FOR_MERGE"
 
@@ -236,6 +292,10 @@ def materialize_pre_merge_case(data, case):
             patch = check_overrides.get(check_token(check))
             if patch:
                 check.update(copy.deepcopy(patch))
+
+    code_scanning_overrides = case.get("code_scanning_overrides", {})
+    if code_scanning_overrides and isinstance(snapshot.get("code_scanning"), dict):
+        snapshot["code_scanning"].update(copy.deepcopy(code_scanning_overrides))
 
     return snapshot
 
@@ -342,7 +402,8 @@ def validate(root):
         "NO_CHECK_DATA = WAIT_FOR_EVIDENCE",
         "MERGEABLE_STATE_BLOCKED = BLOCK",
         "DUPLICATE_REQUIRED_STATUS_CONTEXT = BLOCK",
-        "Compatibility CodeQL (python)",
+        "Analyze (python)",
+        "Analyze (actions)",
         "mergeable_state == clean",
         "Squash",
         "expected_head_sha",

@@ -33,9 +33,15 @@ REQUIRED_SOURCE_CHECKS = (
     "native-windows-latest",
     "native-ubuntu-latest",
     "native-macos-latest",
-    "Compatibility CodeQL (python)",
+    "Analyze (python)",
+    "Analyze (actions)",
 )
-OPTIONAL_SECURITY_CHECKS = ("CodeQL",)
+REQUIRED_CHECK_APP_ID = 15368
+MANAGED_CODEQL_SUMMARY_APP_ID = 57789
+MANAGED_CODEQL_WORKFLOW_PATH = "dynamic/github-code-scanning/codeql"
+MANAGED_CODEQL_EVENT = "dynamic"
+REQUIRED_SECURITY_CHECKS = ("CodeQL",)
+OPTIONAL_SECURITY_CHECKS = REQUIRED_SECURITY_CHECKS
 SUCCESSFUL_CONCLUSIONS = {"success", "neutral", "skipped"}
 API_VERSION = "2022-11-28"
 
@@ -166,12 +172,37 @@ def _find_materialization_pr(
     return matches[0]
 
 
+def _require_check_app_id(run: dict[str, Any], expected_id: int, label: str) -> None:
+    app = run.get("app")
+    require(isinstance(app, dict), f"source check app metadata missing: {label}")
+    app_id = app.get("id")
+    require(
+        type(app_id) is int and app_id == expected_id,
+        f"source check app id mismatch for {label}: expected {expected_id}, got {app_id!r}",
+    )
+
+
+def _latest_check_run(candidates: list[dict[str, Any]], label: str) -> dict[str, Any]:
+    seen_ids: set[int] = set()
+    for run in candidates:
+        run_id = run.get("id")
+        require(type(run_id) is int and run_id > 0, f"source check id missing or invalid: {label}")
+        require(run_id not in seen_ids, f"ambiguous duplicate source check id {run_id}: {label}")
+        seen_ids.add(run_id)
+    return max(candidates, key=lambda run: run["id"])
+
+
 def _source_checks(get: Callable[[str], Any], source_sha: str) -> dict[str, Any]:
     value = get(f"/commits/{source_sha}/check-runs?per_page=100")
     require(isinstance(value, dict), "check-runs response must be an object")
     check_runs = value.get("check_runs")
     require(isinstance(check_runs, list), "check-runs list missing")
     require(len(check_runs) < 100, "source check-run pagination beyond 100 is not supported by bounded attestation")
+    total_count = value.get("total_count", len(check_runs))
+    require(
+        isinstance(total_count, int) and total_count <= len(check_runs),
+        "source check-run inventory pagination incomplete",
+    )
     by_name: dict[str, list[dict[str, Any]]] = {}
     for run in check_runs:
         if not isinstance(run, dict):
@@ -183,18 +214,31 @@ def _source_checks(get: Callable[[str], Any], source_sha: str) -> dict[str, Any]
     for name in REQUIRED_SOURCE_CHECKS:
         candidates = by_name.get(name, [])
         require(candidates, f"required source check missing: {name}")
+        for run in candidates:
+            require(run.get("head_sha") == source_sha, f"stale source check head_sha: {name}")
+            _require_check_app_id(run, REQUIRED_CHECK_APP_ID, name)
+        latest = _latest_check_run(candidates, name)
         require(
-            any(run.get("status") == "completed" and run.get("conclusion") == "success" for run in candidates),
+            latest.get("status") == "completed" and latest.get("conclusion") == "success",
             f"required source check not successful: {name}",
         )
 
-    for name in OPTIONAL_SECURITY_CHECKS:
-        for run in by_name.get(name, []):
-            require(
-                run.get("status") == "completed" and run.get("conclusion") in SUCCESSFUL_CONCLUSIONS,
-                f"present source security check not successful: {name}",
-            )
-    return {"required": list(REQUIRED_SOURCE_CHECKS), "observed_count": len(check_runs)}
+    for name in REQUIRED_SECURITY_CHECKS:
+        candidates = by_name.get(name, [])
+        require(candidates, f"required source security check missing: {name}")
+        for run in candidates:
+            require(run.get("head_sha") == source_sha, f"stale source security check head_sha: {name}")
+            _require_check_app_id(run, MANAGED_CODEQL_SUMMARY_APP_ID, name)
+        latest = _latest_check_run(candidates, name)
+        require(
+            latest.get("status") == "completed" and latest.get("conclusion") in SUCCESSFUL_CONCLUSIONS,
+            f"required source security check not successful: {name}",
+        )
+    return {
+        "required": list(REQUIRED_SOURCE_CHECKS),
+        "required_security": list(REQUIRED_SECURITY_CHECKS),
+        "observed_count": len(check_runs),
+    }
 
 
 def _source_workflow_runs(get: Callable[[str], Any], source_sha: str) -> dict[str, Any]:
@@ -203,17 +247,65 @@ def _source_workflow_runs(get: Callable[[str], Any], source_sha: str) -> dict[st
     runs = value.get("workflow_runs")
     require(isinstance(runs, list), "workflow-runs list missing")
     require(len(runs) < 100, "source workflow pagination beyond 100 is not supported by bounded attestation")
+    total_count = value.get("total_count", len(runs))
+    require(
+        isinstance(total_count, int) and total_count <= len(runs),
+        "source workflow inventory pagination incomplete",
+    )
     require(runs, "source pull-request workflow evidence is missing")
     failures = []
     for run in runs:
         if not isinstance(run, dict):
             continue
+        require(run.get("head_sha") == source_sha, "stale source workflow run head_sha")
         status = run.get("status")
         conclusion = run.get("conclusion")
         if status != "completed" or conclusion not in SUCCESSFUL_CONCLUSIONS:
             failures.append(f"{run.get('name', '<unknown>')}:{status}/{conclusion}")
     require(not failures, "source workflow evidence is not terminal-success: " + ", ".join(failures))
-    return {"observed_count": len(runs), "all_terminal_success": True}
+
+    dyn_value = get(f"/actions/runs?head_sha={source_sha}&event={MANAGED_CODEQL_EVENT}&per_page=100")
+    require(isinstance(dyn_value, dict), "dynamic workflow-runs response must be an object")
+    dyn_runs = dyn_value.get("workflow_runs")
+    require(isinstance(dyn_runs, list), "dynamic workflow-runs list missing")
+    require(len(dyn_runs) < 100, "dynamic workflow pagination beyond 100 is not supported by bounded attestation")
+    dyn_total = dyn_value.get("total_count", len(dyn_runs))
+    require(
+        isinstance(dyn_total, int) and dyn_total <= len(dyn_runs),
+        "dynamic workflow inventory pagination incomplete",
+    )
+    codeql_runs = [
+        run for run in dyn_runs
+        if isinstance(run, dict)
+        and run.get("path") == MANAGED_CODEQL_WORKFLOW_PATH
+        and run.get("event") == MANAGED_CODEQL_EVENT
+        and run.get("head_sha") == source_sha
+    ]
+    require(codeql_runs, "managed dynamic CodeQL workflow run is missing")
+    seen_dyn_ids: set[int] = set()
+    for run in codeql_runs:
+        run_id = run.get("id")
+        require(type(run_id) is int and run_id > 0, "managed dynamic CodeQL run id invalid")
+        require(run_id not in seen_dyn_ids, f"ambiguous duplicate managed CodeQL run id: {run_id}")
+        seen_dyn_ids.add(run_id)
+    latest_codeql = max(
+        codeql_runs,
+        key=lambda r: (
+            int(r.get("run_number") or 0),
+            r["id"],
+            int(r.get("run_attempt") or 1),
+        ),
+    )
+    require(
+        latest_codeql.get("status") == "completed" and latest_codeql.get("conclusion") == "success",
+        f"managed dynamic CodeQL workflow run is not terminal-success: {latest_codeql.get('status')}/{latest_codeql.get('conclusion')}",
+    )
+    return {
+        "observed_count": len(runs),
+        "dynamic_observed_count": len(dyn_runs),
+        "managed_codeql_run_id": latest_codeql["id"],
+        "all_terminal_success": True,
+    }
 
 
 def _pr_identity(pr: dict[str, Any], *, label: str) -> tuple[int, str, str, str, str]:

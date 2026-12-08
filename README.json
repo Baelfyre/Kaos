@@ -917,10 +917,12 @@
     },
     "uix9_candidate_static_evidence_v2": {
       "status": "CANDIDATE_STATIC_EVIDENCE_CONTRACT",
-      "purpose": "Separates frozen historical UIX-9 V1 proof records from candidate-only static V2 evidence bound to an unstaged worktree, guidance digest, and schema; verify_canonical_preparation in scripts/uix9b_live_proof_runner_v2.py verifies frozen V1 guidance, evaluator, and validator digests against historical V1 identity separately from current candidate guidance manifest digests.",
+      "purpose": "Separates frozen historical UIX-9 V1 proof records and the v1.12.3 preservation snapshot (uix9-live-guidance-manifest.v1.json) from current live candidate static V2 evidence (uix9-live-guidance-manifest.v2.json) bound to an unstaged worktree, guidance digest, and schema; validate_live_v2_manifest_semantics and verify_canonical_preparation enforce V2 schema, predecessor lineage, and authorized delta reconciliation before trusting candidate or post-merge guidance.",
       "machine_sources": [
         "machine/schemas/uix9-candidate-static-evidence.v2.schema.json",
-        "machine/ui/uix9-live-guidance-manifest.v1.json"
+        "machine/schemas/uix-live-guidance-manifest.v2.schema.json",
+        "machine/ui/uix9-live-guidance-manifest.v1.json",
+        "machine/ui/uix9-live-guidance-manifest.v2.json"
       ],
       "human_sources": [
         "docs/validation/UIX9_CANDIDATE_STATIC_EVIDENCE_V2.md"
@@ -3028,7 +3030,14 @@
       "mergeable": true,
       "mergeable_state": "clean",
       "expected_head_protection": true,
-      "governed_bypass_allowed": false
+      "governed_bypass_allowed": false,
+      "required_status_check_app_id": 15368,
+      "code_scanning_protection": {
+        "tool": "CodeQL",
+        "alerts_threshold": "errors",
+        "security_alerts_threshold": "high_or_higher",
+        "summary_app_id": 57789
+      }
     },
     "effective_authority_model": "selected_profile INTERSECTION explicit_grant INTERSECTION repository_policy INTERSECTION host_capability INTERSECTION current_phase INTERSECTION current_evidence",
     "transition_dispositions": [
@@ -3045,6 +3054,7 @@
     "protected_governance_escalation_protocol": "docs/governance/PROTECTED_GOVERNANCE_ESCALATION_PROTOCOL.md",
     "protected_governance_escalation_contract": "machine/governance/protected-governance-escalation.v1.json",
     "protected_governance_change_authority": "HUMAN_REVIEW_REQUIRED_AND_NEW_EXECUTION_CONTEXT",
+    "routine_changelog_policy": "Routine development changes do not require a manual CHANGELOG.md update or a justification for omission. Git history and pull requests are the primary implementation history; changelog maintenance is optional for routine iterations. Release-specific record obligations remain governed by their contracts.",
     "governor_proportional_review_guidance": {
       "status": "PROPORTIONAL_REVIEW_GUIDANCE",
       "purpose": "Defines proportional Governor finding identity, release-scoped rights applicability, and the narrow conditional AI-output RISKS warning boundary without weakening human_review_required or release gates.",
@@ -3157,6 +3167,13 @@
     "runtime_suite": "tests/runtime",
     "cross_platform_workflow": ".github/workflows/cross-platform-validation.yml",
     "governance_workflow": ".github/workflows/governance-check.yml",
+    "ci_pipeline_optimization": {
+      "mutation_confidence_workflow": ".github/workflows/mutation-confidence.yml",
+      "mutation_confidence_behavior": "The retirement-targeted model and service mutation groups run concurrently with bounded per-group workers, isolated temporary workspaces, timing, propagated failures, and pip caching; selectors and evidence outputs remain intact.",
+      "validation_dependency_cache": ".github/workflows/validate.yml caches pip dependencies using requirements-dev.txt.",
+      "cross_platform_dependency_cache": ".github/workflows/cross-platform-validation.yml caches pip dependencies using requirements-dev.txt.",
+      "linux_runtime_coverage": "The required validate/runtime-tests job runs the full tests/runtime suite on Ubuntu, including test_runtime_core.py and test_adapter_contracts.py. Cross-platform Linux validation omits only that duplicate focused smoke invocation; macOS and Windows native jobs retain their full runtime suites."
+    },
     "governance_repository_memory_validator": "scripts/governance_check.py",
     "governance_repository_memory_validator_tests": "scripts/test_governance_check.py",
     "release_evidence_review_validator": "scripts/validate_release_evidence_review.py",
@@ -3184,9 +3201,9 @@
     "capability_memory_tests": "tests/runtime/test_capability_memory.py",
     "capability_planning_preview": "orchestra_runtime/application/use_cases/capability_planning_preview.py",
     "capability_planning_preview_tests": "tests/runtime/test_capability_planning_preview.py",
-    "required_analysis_compatibility_workflow": ".github/workflows/required-analysis-compat.yml",
+    "code_scanning_policy": "GitHub-managed default CodeQL setup (Analyze (python) and Analyze (actions)) plus native CodeQL code scanning protection (errors and high-or-higher security alerts) on Protect main; redundant required-analysis-compat.yml retired.",
     "specialized_assurance_trigger_policy": "AQ5, AQ6, PRAI, and Cosmic Ray use owned assurance/runtime/configuration surfaces for pull-request applicability; generic CHANGELOG.md or README.json changes do not independently trigger those expensive workflows.",
-    "ci_evidence_reuse_policy": "validate is the canonical general behavior/runtime evidence producer; Governance Check retains governance-specific evidence; native required contexts focus portability; Required Analysis Compatibility owns the required exact-head Python CodeQL compatibility signal.",
+    "ci_evidence_reuse_policy": "validate is the canonical general behavior/runtime evidence producer; Governance Check retains governance-specific evidence; native required contexts focus portability; GitHub-managed CodeQL owns Analyze (python), Analyze (actions), and native code scanning.",
     "required_status_contexts": [
       "governance-check",
       "validate",
@@ -3194,7 +3211,8 @@
       "native-windows-latest",
       "native-ubuntu-latest",
       "native-macos-latest",
-      "Compatibility CodeQL (python)"
+      "Analyze (python)",
+      "Analyze (actions)"
     ],
     "cosmic_ray_confidence_workflow": ".github/workflows/cosmic-ray-confidence.yml",
     "legacy_mutmut_evidence_workflow": ".github/workflows/mutation-confidence.yml",
@@ -3312,6 +3330,7 @@
     "validation_evidence": "docs/validation/",
     "third_party_provenance": "docs/THIRD_PARTY_PROVENANCE.md",
     "third_party_provenance_machine": "machine/provenance/third-party.v1.json",
+    "routine_changelog_policy": "docs/CONTRIBUTING.md and docs/governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md",
     "merge_readiness": "docs/governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md",
     "murmurs": "docs/project/MURMURS_COMMUNICATION_BUDGET.md",
     "release_candidate_v1_6_0": "docs/releases/v1.6.0-integration-developer-experience-release-candidate.md",

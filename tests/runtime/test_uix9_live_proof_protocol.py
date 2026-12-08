@@ -44,6 +44,7 @@ def test_uix9b_plan_is_closed_and_frozen() -> None:
 
 def test_uix9b_guidance_and_authorization_manifests_are_closed() -> None:
     validate_json(ROOT / "machine/ui/uix9-live-guidance-manifest.v1.json", ROOT / "machine/schemas/uix-live-guidance-manifest.schema.json")
+    validate_json(ROOT / "machine/ui/uix9-live-guidance-manifest.v2.json", ROOT / "machine/schemas/uix-live-guidance-manifest.v2.schema.json")
     validate_json(ROOT / "machine/ui/uix9-live-call-authorization-request.v1.json", ROOT / "machine/schemas/uix-live-call-authorization.schema.json")
 
 
@@ -176,6 +177,110 @@ def test_pr_like_base_and_simulated_direct_main_context_both_verify_separately(m
     assert direct_main_report["current_canonical_preparation_sha"] == "67439db443a12bf61f44b351435b0c105780d3bd"
     assert direct_main_report["frozen_guidance_digest"] == "f989ac579875fbcd349f812fa6e241ba5c8505f9f940abcb5e0e30006f1606ab"
     assert direct_main_report["current_candidate_guidance_digest"] == "2d0c03e755b830e749ed9842d84cb6263d1aa81bea38c1cec43ac7c321bd060c"
+
+
+def test_simulated_post_merge_direct_main_with_v2_manifest_verifies_and_rejects_tampering(monkeypatch: pytest.MonkeyPatch) -> None:
+    v2_manifest = _load(ROOT / "machine/ui/uix9-live-guidance-manifest.v2.json")
+    v1_manifest = _load(ROOT / "machine/ui/uix9-live-guidance-manifest.v1.json")
+    arbiter_text = (ROOT / "skills/arbiter/SKILL.md").read_bytes().replace(b"\r\n", b"\n")
+    import hashlib
+    arbiter_digest = hashlib.sha256(arbiter_text).hexdigest()
+
+    post_merge_sha = "a" * 40
+    real_git_value = v2_runner.git_value
+    real_git_check = v2_runner.git_check
+    real_load_git_json = v2_runner.load_git_json
+    real_git_file_digest = v2_runner.git_file_digest
+
+    def sim_git_value(*args: str) -> str:
+        if args == ("rev-parse", "origin/main"):
+            return post_merge_sha
+        if len(args) >= 4 and args[0] == "ls-tree" and args[3] == post_merge_sha:
+            return real_git_value(*args[:3], "origin/main", *args[4:])
+        return real_git_value(*args)
+
+    def sim_git_check(*args: str) -> bool:
+        if args == ("merge-base", "--is-ancestor", v2_runner.FROZEN_BASE_SHA, post_merge_sha):
+            return True
+        if args == ("merge-base", "--is-ancestor", v2_runner.REVIEWED_CANONICAL_SHA, post_merge_sha):
+            return True
+        if args == ("merge-base", "--is-ancestor", v2_manifest["canonical_sha"], post_merge_sha):
+            return True
+        if len(args) == 3 and args[0] == "cat-file" and args[1] == "-e" and args[2].startswith(f"{post_merge_sha}:"):
+            return True
+        return real_git_check(*args)
+
+    def sim_load_git_json(revision: str, relative_path: str) -> dict:
+        if revision == post_merge_sha:
+            if relative_path == "machine/ui/uix9-live-guidance-manifest.v2.json":
+                return deepcopy(v2_manifest)
+            if relative_path == "machine/ui/uix9-live-guidance-manifest.v1.json":
+                return deepcopy(v1_manifest)
+            return real_load_git_json("origin/main", relative_path)
+        return real_load_git_json(revision, relative_path)
+
+    def sim_git_file_digest(revision: str, relative_path: str) -> str:
+        if revision == post_merge_sha:
+            if relative_path == "skills/arbiter/SKILL.md":
+                return arbiter_digest
+            return real_git_file_digest("origin/main", relative_path)
+        return real_git_file_digest(revision, relative_path)
+
+    monkeypatch.setattr(v2_runner, "git_value", sim_git_value)
+    monkeypatch.setattr(v2_runner, "git_check", sim_git_check)
+    monkeypatch.setattr(v2_runner, "load_git_json", sim_load_git_json)
+    monkeypatch.setattr(v2_runner, "git_file_digest", sim_git_file_digest)
+
+    report = v2_runner.verify_frozen_identities()
+    assert report["current_canonical_preparation_sha"] == post_merge_sha
+    assert report["current_candidate_guidance_manifest_path"] == "machine/ui/uix9-live-guidance-manifest.v2.json"
+    assert report["current_candidate_guidance_digest"] == v2_manifest["guidance_digest"]
+    assert report["frozen_guidance_digest"] == "f989ac579875fbcd349f812fa6e241ba5c8505f9f940abcb5e0e30006f1606ab"
+
+    # Tampered V2 manifest digest fails closed
+    def tampered_v2_json(revision: str, relative_path: str) -> dict:
+        payload = sim_load_git_json(revision, relative_path)
+        if revision == post_merge_sha and relative_path == "machine/ui/uix9-live-guidance-manifest.v2.json":
+            payload["guidance_digest"] = "0" * 64
+        return payload
+
+    monkeypatch.setattr(v2_runner, "load_git_json", tampered_v2_json)
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_MANIFEST_DRIFT"):
+        v2_runner.verify_frozen_identities()
+
+    # Tampered post-merge Arbiter material digest fails closed
+    monkeypatch.setattr(v2_runner, "load_git_json", sim_load_git_json)
+    monkeypatch.setattr(
+        v2_runner,
+        "git_file_digest",
+        lambda rev, rel: "0" * 64 if rev == post_merge_sha and rel == "skills/arbiter/SKILL.md" else sim_git_file_digest(rev, rel),
+    )
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_DRIFT:skills/arbiter/SKILL.md"):
+        v2_runner.verify_frozen_identities()
+
+    # Forged V2 delta / semantic drift on post-merge main fails closed
+    def forged_v2_semantic_json(revision: str, relative_path: str) -> dict:
+        payload = sim_load_git_json(revision, relative_path)
+        if revision == post_merge_sha and relative_path == "machine/ui/uix9-live-guidance-manifest.v2.json":
+            payload["authorized_revision_delta"][0]["revision_identity"] = "FORGED_DELTA_IDENTITY"
+            for item in payload["materials"]:
+                if item["path"] == "skills/arbiter/SKILL.md":
+                    item["revision_identity"] = "FORGED_DELTA_IDENTITY"
+        return payload
+
+    monkeypatch.setattr(v2_runner, "load_git_json", forged_v2_semantic_json)
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_SEMANTIC_DRIFT:unauthorized live V2 delta revision"):
+        v2_runner.verify_frozen_identities()
+
+    # Missing v2.json when post-merge Arbiter is revised must fail closed (no permissive downgrade to v1)
+    monkeypatch.setattr(v2_runner, "load_git_json", sim_load_git_json)
+    monkeypatch.setattr(
+        v2_runner,
+        "git_check",
+        lambda *args: False if args == ("cat-file", "-e", f"{post_merge_sha}:machine/ui/uix9-live-guidance-manifest.v2.json") else sim_git_check(*args),
+    )
+    with pytest.raises(RuntimeError, match="CANONICAL_GUIDANCE_DRIFT:skills/arbiter/SKILL.md"):
+        v2_runner.verify_frozen_identities()
 
 
 def test_canonical_preparation_drift_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

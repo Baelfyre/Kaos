@@ -117,10 +117,11 @@ When Arbiter is reviewing the governance layer itself, it must:
 - keep CI advisory unless the user explicitly requests stricter enforcement planning
 - confirm that Dagger remains simulation-only and unpromoted unless explicit promotion evidence exists
 - avoid false positives when advisory warnings are clearly labeled as non-blocking
+- treat routine changelog omission as a non-finding; Git history and pull requests are the primary implementation history, with release-specific records still governed by their contracts
 
 Use these severity thresholds:
 - `Critical findings`: unsafe destructive behavior, missing or bypassed Dagger guardrail, or broken governance workflow that prevents checks from running
-- `Major findings`: missing changelog update for significant changes, missing governance validation, manifest or command drift, missing governance docs, misleading CI success wording, missing local sync preflight rule, or specialist-scope misuse without reroute
+- `Major findings`: missing governance validation, manifest or command drift, missing governance docs, misleading CI success wording, missing local sync preflight rule, or specialist-scope misuse without reroute
 - `Minor findings`: ambiguous wording, imprecise documentation, broad changelog bullets, or advisory warnings that need clearer classification
 - `Cleanup findings`: obsolete stash references, committed generated artifacts or cache files, or inconsistent changelog filenames
 

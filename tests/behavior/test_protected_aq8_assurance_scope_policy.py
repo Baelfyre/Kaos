@@ -52,7 +52,6 @@ TREE_ATTESTED_PROMOTION_POLICY_PATHS = (
     ".github/workflows/governance-check.yml",
     ".github/workflows/prai.yml",
     ".github/workflows/qa-compliance.yml",
-    ".github/workflows/required-analysis-compat.yml",
     ".github/workflows/validate.yml",
     "README.json",
     "docs/governance/TREE_ATTESTED_PROMOTION_ASSURANCE.md",

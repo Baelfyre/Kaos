@@ -47,6 +47,8 @@ CALIBRATION_MANIFEST = ROOT / "machine" / "ui" / "uix9b-live-calibration-manifes
 CALIBRATION_SCHEMA = ROOT / "machine" / "schemas" / "uix9b-live-calibration-manifest.v2.schema.json"
 GUIDANCE_MANIFEST = ROOT / "machine" / "ui" / "uix9-live-guidance-manifest.v1.json"
 GUIDANCE_SCHEMA = ROOT / "machine" / "schemas" / "uix-live-guidance-manifest.schema.json"
+GUIDANCE_V2_MANIFEST = ROOT / "machine" / "ui" / "uix9-live-guidance-manifest.v2.json"
+GUIDANCE_V2_SCHEMA = ROOT / "machine" / "schemas" / "uix-live-guidance-manifest.v2.schema.json"
 VALIDATOR_SCHEMA = ROOT / "machine" / "schemas" / "uix9b-validator-result.v2.schema.json"
 METRIC_RESULT_SCHEMA = ROOT / "machine" / "schemas" / "uix9b-live-metric-result.v2.schema.json"
 OBSERVATION_SCHEMA = ROOT / "machine" / "schemas" / "uix9b-live-proof-observation.v2.schema.json"
@@ -167,8 +169,14 @@ def canonical_fixture_digest(revision: str) -> str:
 
 def canonical_guidance_digest(revision: str, manifest: dict[str, Any]) -> str:
     records: list[tuple[str, str]] = []
+    seen: set[str] = set()
     for material in manifest["materials"]:
         path = material["path"]
+        if not isinstance(path, str) or not path:
+            raise RuntimeError("CANONICAL_GUIDANCE_INVALID_PATH")
+        if path in seen:
+            raise RuntimeError(f"CANONICAL_GUIDANCE_DUPLICATE:{path}")
+        seen.add(path)
         actual = git_file_digest(revision, path)
         if actual != material["canonical_blob_digest"]:
             raise RuntimeError(f"CANONICAL_GUIDANCE_DRIFT:{path}")
@@ -192,11 +200,37 @@ def verify_canonical_preparation(plan: dict[str, Any], identity: dict[str, Any])
     if not git_check("merge-base", "--is-ancestor", preparation["reviewed_canonical_sha"], current_canonical):
         raise RuntimeError("CANONICAL_PREPARATION_LINEAGE_DRIFT")
 
-    guidance = load_git_json(current_canonical, "machine/ui/uix9-live-guidance-manifest.v1.json")
-    validate(guidance, GUIDANCE_SCHEMA)
-    if guidance.get("canonical_sha") != FROZEN_BASE_SHA:
+    has_v2_guidance = git_check("cat-file", "-e", f"{current_canonical}:machine/ui/uix9-live-guidance-manifest.v2.json")
+    historical_guidance = load_git_json(current_canonical, "machine/ui/uix9-live-guidance-manifest.v1.json")
+    validate(historical_guidance, GUIDANCE_SCHEMA)
+    if historical_guidance.get("canonical_sha") != FROZEN_BASE_SHA:
         raise RuntimeError("CANONICAL_GUIDANCE_BASE_DRIFT")
+    if has_v2_guidance:
+        if historical_guidance.get("guidance_digest") != static_evidence.HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST:
+            raise RuntimeError("CANONICAL_HISTORICAL_GUIDANCE_DRIFT")
+        expected_v1, _ = static_evidence._git_json(
+            ROOT,
+            static_evidence.HISTORICAL_SNAPSHOT_SHA,
+            static_evidence.HISTORICAL_MANIFEST,
+        )
+        if historical_guidance != expected_v1:
+            raise RuntimeError("CANONICAL_HISTORICAL_GUIDANCE_DRIFT")
+        guidance = load_git_json(current_canonical, "machine/ui/uix9-live-guidance-manifest.v2.json")
+        validate(guidance, GUIDANCE_V2_SCHEMA)
+        if guidance.get("frozen_experiment_base_sha") != FROZEN_BASE_SHA or guidance.get("historical_approval_inherited") is not False:
+            raise RuntimeError("CANONICAL_GUIDANCE_BASE_DRIFT")
+        if not git_check("merge-base", "--is-ancestor", guidance["canonical_sha"], current_canonical):
+            raise RuntimeError("CANONICAL_GUIDANCE_LINEAGE_DRIFT")
+        try:
+            static_evidence.validate_live_v2_manifest_semantics(ROOT, guidance)
+        except static_evidence.EvidenceError as exc:
+            raise RuntimeError(f"CANONICAL_GUIDANCE_SEMANTIC_DRIFT:{exc}") from exc
+        active_manifest_path = "machine/ui/uix9-live-guidance-manifest.v2.json"
+    else:
+        guidance = historical_guidance
+        active_manifest_path = "machine/ui/uix9-live-guidance-manifest.v1.json"
     required_paths = set(preparation["required_paths"])
+    required_paths.add(active_manifest_path)
     required_paths.update(material["path"] for material in guidance["materials"])
     for relative_path in sorted(required_paths):
         if not git_check("cat-file", "-e", f"{current_canonical}:{relative_path}"):
@@ -241,6 +275,7 @@ def verify_canonical_preparation(plan: dict[str, Any], identity: dict[str, Any])
         "frozen_experiment_base_sha": identity["canonical_sha"],
         "frozen_guidance_digest": frozen_guidance["guidance_digest"],
         "current_canonical_preparation_sha": current_canonical,
+        "current_candidate_guidance_manifest_path": active_manifest_path,
         "current_candidate_guidance_digest": current_guidance_digest,
         "reviewed_canonical_sha": preparation["reviewed_canonical_sha"],
         "canonical_lineage_verified": True,

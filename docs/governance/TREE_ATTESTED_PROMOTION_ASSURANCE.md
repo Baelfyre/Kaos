@@ -88,7 +88,8 @@ The active `Protect main` ruleset remains authoritative. The required contexts a
 - `native-windows-latest`
 - `native-ubuntu-latest`
 - `native-macos-latest`
-- `Compatibility CodeQL (python)`
+- `Analyze (python)`
+- `Analyze (actions)`
 
 For an independently verified tree-identical signed promotion, these contexts execute the bounded promotion attestation instead of repeating the source content suite. For an ordinary source candidate, they execute their existing full logic.
 

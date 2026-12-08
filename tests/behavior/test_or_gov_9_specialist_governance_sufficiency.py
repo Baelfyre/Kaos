@@ -52,23 +52,24 @@ class TestOrGov9SpecialistSufficiency(unittest.TestCase):
         self.assertIn("BLOCKED", content)
 
     def test_04_governor_candidate_manifest_integrity(self):
-        """Test candidate Governor guidance is bound to its UIX-9 manifest digest."""
-        manifest_path = REPO_ROOT / "machine" / "ui" / "uix9-live-guidance-manifest.v1.json"
-        self.assertTrue(manifest_path.exists())
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        governor_entry = next((m for m in manifest.get("materials", []) if m.get("path") == "skills/the-governor/SKILL.md"), None)
-        self.assertIsNotNone(governor_entry)
+        """Test Governor guidance is bound in both historical snapshot V1 and current live V2 manifests."""
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from scripts import uix9_static_evidence_v2 as static_evidence
 
-        records = []
-        for item in manifest.get("materials", []):
-            path = REPO_ROOT / item["path"]
-            self.assertTrue(path.is_file(), f"Missing candidate guidance material: {item['path']}")
-            content_digest = hashlib.sha256(path.read_text(encoding="utf-8").replace("\r", "\n").encode("utf-8")).hexdigest()
-            self.assertEqual(content_digest, item["canonical_blob_digest"], f"Candidate guidance digest mismatch: {item['path']}")
-            records.append((item["path"], f"{content_digest}\t{item['role']}\t{item['revision_identity']}"))
+        snapshot = static_evidence.guidance_context(REPO_ROOT, static_evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+        candidate = static_evidence.guidance_context(REPO_ROOT, static_evidence.CANDIDATE_STATIC_V2)
 
-        aggregate = "\n".join(f"{path}\t{value}" for path, value in sorted(records))
-        self.assertEqual(hashlib.sha256(aggregate.encode("utf-8")).hexdigest(), manifest["guidance_digest"])
+        for ctx in (snapshot, candidate):
+            governor_entry = next((m for m in ctx["materials"] if m["path"] == "skills/the-governor/SKILL.md"), None)
+            self.assertIsNotNone(governor_entry)
+            skill_digest = hashlib.sha256(
+                (REPO_ROOT / "skills" / "the-governor" / "SKILL.md").read_text(encoding="utf-8").replace("\r", "\n").encode("utf-8")
+            ).hexdigest()
+            self.assertEqual(governor_entry["sha256"], skill_digest)
+
+        self.assertEqual(snapshot["guidance_digest"], static_evidence.HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST)
+        self.assertNotEqual(candidate["guidance_digest"], snapshot["guidance_digest"])
 
     def test_05_weaver_source_to_model_traceability(self):
         """Test Weaver requires source facts -> diagram without inventing facts."""

@@ -17,13 +17,14 @@ BYPASS_CAPABILITY != GOVERNANCE_AUTHORIZATION
 
 | Workflow | Required job | Requirement | Reason |
 | --- | --- | --- | --- |
-| Governance Check | `governance-check` | Required | Strict governance, changelog freshness, routing, prompt-load, packaging, and repository policy evidence |
+| Governance Check | `governance-check` | Required | Strict governance, routing, prompt-load, packaging, and repository policy evidence |
 | validate | `validate` | Required | Canonical behavior validation suite |
 | validate | `runtime-tests` | Required | Runtime regression and coverage gate |
 | Cross-platform Validation | `native-windows-latest` | Required | Native Windows repository/runtime validation |
 | Cross-platform Validation | `native-ubuntu-latest` | Required | Native Ubuntu repository/runtime validation |
 | Cross-platform Validation | `native-macos-latest` | Required | Native macOS repository/runtime validation |
-| Required Analysis Compatibility | `Compatibility CodeQL (python)` | Required | Exact-head Python CodeQL compatibility signal required by the live ruleset |
+| CodeQL | `Analyze (python)` | Required | GitHub-managed Python CodeQL security analysis |
+| CodeQL | `Analyze (actions)` | Required | GitHub-managed Actions CodeQL security analysis |
 
 Additional checks required by a stricter future repository rule or a specific phase remain additive. This table is the current exact autonomous merge evidence inventory, not a bypass list.
 
@@ -69,7 +70,6 @@ The following states do not authorize merge:
 - red canonical `main` baseline;
 - unresolved blocking finding;
 - unresolved review thread;
-- missing changelog update when strict governance classifies changed paths as significant;
 - live ruleset drift from the accepted protection profile;
 - merge method other than Squash;
 - use of bypass without separate explicit authority.

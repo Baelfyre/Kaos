@@ -62,7 +62,8 @@ def test_missing_and_pending_evidence_waits():
     for case_id in (
         "no-check-data",
         "missing-runtime",
-        "missing-codeql-compatibility",
+        "missing-codeql-python",
+        "missing-codeql-actions",
         "queued-windows",
         "in-progress-macos",
         "head-not-reconfirmed",
@@ -80,7 +81,8 @@ def test_any_required_check_failure_blocks():
     for case_id in (
         "governance-failed",
         "runtime-failed",
-        "compatibility-codeql-failed",
+        "codeql-python-failed",
+        "codeql-actions-failed",
         "cross-platform-failed",
         "required-skipped",
         "required-cancelled",
@@ -101,9 +103,11 @@ def test_red_canonical_baseline_blocks_next_phase():
     assert validator.evaluate_pre_merge(snapshot) == "REMEDIATE_BASELINE_FIRST"
 
 
-def test_required_changelog_omission_blocks():
-    _, snapshot = pre_case("changelog-missing")
-    assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+def test_legacy_changelog_omission_does_not_block_readiness():
+    case, snapshot = pre_case("legacy-changelog-missing-is-optional")
+    assert snapshot["changelog_required"] is True
+    assert snapshot["changelog_updated"] is False
+    assert validator.evaluate_pre_merge(snapshot) == case["expected_disposition"] == "READY_FOR_MERGE"
 
 
 def test_mergeable_true_cannot_shortcut_missing_checks():
@@ -142,7 +146,7 @@ def test_ruleset_and_merge_method_drift_block():
         "approval-requirement-drift",
         "merge-method-drift",
         "duplicate-ubuntu-required-context",
-        "retired-codeql-required-contexts",
+        "retired-codeql-compatibility-context",
         "selected-rebase",
         "signature-rule-enabled",
     ):
@@ -154,9 +158,9 @@ def test_required_status_context_profile_is_exact_and_unique():
     contexts = fixture_data()["expected_ruleset"]["required_status_contexts"]
     assert len(contexts) == len(set(contexts))
     assert contexts.count("native-ubuntu-latest") == 1
-    assert "Compatibility CodeQL (python)" in contexts
-    assert "Analyze (actions)" not in contexts
-    assert "Analyze (python)" not in contexts
+    assert "Analyze (python)" in contexts
+    assert "Analyze (actions)" in contexts
+    assert "Compatibility CodeQL (python)" not in contexts
 
 
 def test_bypass_capability_is_not_governance_authority():
@@ -218,3 +222,29 @@ def test_unknown_required_check_status_fails_closed():
     snapshot = copy.deepcopy(data["base_snapshot"])
     snapshot["checks"][0]["status"] = "mystery"
     assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+
+
+def test_code_scanning_and_trusted_app_id_protection():
+    for case_id in (
+        "wrong-ruleset-app-id",
+        "missing-code-scanning-rule",
+        "weakened-code-scanning-threshold",
+        "missing-managed-codeql-language",
+        "spoofed-check-app-id",
+        "missing-check-app-id",
+        "failed-code-scanning",
+        "spoofed-code-scanning-app-id",
+        "incomplete-code-scanning-languages",
+    ):
+        _, snapshot = pre_case(case_id)
+        assert validator.evaluate_pre_merge(snapshot) == "BLOCK"
+
+    for case_id in ("missing-code-scanning-evidence", "in-progress-code-scanning"):
+        _, snapshot = pre_case(case_id)
+        assert validator.evaluate_pre_merge(snapshot) == "WAIT_FOR_EVIDENCE"
+
+    _, stale_cs = pre_case("stale-code-scanning-head")
+    assert validator.evaluate_pre_merge(stale_cs) == "STALE_EVIDENCE"
+
+    _, reordered = pre_case("reordered-managed-codeql-languages")
+    assert validator.evaluate_pre_merge(reordered) == "READY_FOR_MERGE"

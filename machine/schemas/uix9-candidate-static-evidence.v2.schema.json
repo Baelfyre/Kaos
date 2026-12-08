@@ -24,7 +24,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["manifest_path", "manifest_sha256", "source_sha", "guidance_digest", "algorithm", "materials"],
       "properties": {
-        "manifest_path": {"const": "machine/ui/uix9-live-guidance-manifest.v1.json"},
+        "manifest_path": {"enum": ["machine/ui/uix9-live-guidance-manifest.v1.json", "machine/ui/uix9-live-guidance-manifest.v2.json"]},
         "manifest_sha256": {"$ref": "#/$defs/sha256"},
         "source_sha": {"$ref": "#/$defs/sha40"},
         "guidance_digest": {"$ref": "#/$defs/sha256"},

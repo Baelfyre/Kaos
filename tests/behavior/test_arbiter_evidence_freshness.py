@@ -236,20 +236,33 @@ def test_t20_codex_parity_mirror():
     assert source_bytes == codex_bytes, "Arbiter continuity guide must be byte-identical between skills/ and adapters/"
 
 
-# ===== T21: UIX-9 frozen SKILL.md preservation =====
+# ===== T21: UIX-9 historical and current live SKILL.md preservation =====
 def test_t21_uix9_frozen_skill_md_preservation():
-    manifest_data = json.loads(UIX9_MANIFEST.read_text(encoding="utf-8"))
-    arbiter_entries = [
-        entry for entry in manifest_data.get("materials", [])
-        if entry.get("path") == "skills/arbiter/SKILL.md"
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts import uix9_static_evidence_v2 as static_evidence
+
+    snapshot = static_evidence.guidance_context(ROOT, static_evidence.HISTORICAL_SNAPSHOT_V1_12_3)
+    snapshot_arbiter = [
+        entry for entry in snapshot["materials"]
+        if entry["path"] == "skills/arbiter/SKILL.md"
     ]
-    assert len(arbiter_entries) == 1, "skills/arbiter/SKILL.md must be registered in uix9 manifest"
-    expected_digest = arbiter_entries[0]["canonical_blob_digest"]
+    assert len(snapshot_arbiter) == 1, "skills/arbiter/SKILL.md must be registered in historical snapshot"
+    assert snapshot_arbiter[0]["sha256"] == "0028a89122d237e05460a2c7f0ded79144b07b0b4cd337a5a5c9268c6860c339"
+
+    candidate = static_evidence.guidance_context(ROOT, static_evidence.CANDIDATE_STATIC_V2)
+    candidate_arbiter = [
+        entry for entry in candidate["materials"]
+        if entry["path"] == "skills/arbiter/SKILL.md"
+    ]
+    assert len(candidate_arbiter) == 1, "skills/arbiter/SKILL.md must be registered in live V2 manifest"
     skill_content = SKILL_MD.read_bytes().replace(b"\r\n", b"\n")
     actual_digest = hashlib.sha256(skill_content).hexdigest()
-    assert actual_digest == expected_digest, (
-        f"skills/arbiter/SKILL.md was modified! Expected digest {expected_digest} but found {actual_digest}"
+    assert actual_digest == candidate_arbiter[0]["sha256"], (
+        f"skills/arbiter/SKILL.md mismatch! Expected {candidate_arbiter[0]['sha256']} but found {actual_digest}"
     )
+    assert SKILL_MD_CODEX.exists(), "adapters/codex/skills/arbiter/SKILL.md must exist"
+    assert "treat routine changelog omission as a non-finding" in SKILL_MD_CODEX.read_text(encoding="utf-8")
 
 
 # ===== T22: Specialist integration flow schema adherence =====

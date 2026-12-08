@@ -134,7 +134,8 @@ A post-correction read-only GitHub ruleset read for active `Protect main` rulese
 - `native-ubuntu-latest`
 - `native-macos-latest`
 - `runtime-tests`
-- `Compatibility CodeQL (python)`
+- `Analyze (python)`
+- `Analyze (actions)`
 
 The same live read preserves strict required-status enforcement, Squash-only merging, required linear history, required signatures, pull-request requirements, deletion/non-fast-forward protection, default-branch targeting, and the pre-existing bypass actors. `RULESET_PROFILE_DRIFT = FALSE` at the PR #592 closeout checkpoint.
 

@@ -28,7 +28,8 @@ Require the active GitHub check contexts corresponding to these jobs before merg
 - Cross-platform Validation / `native-windows-latest`;
 - Cross-platform Validation / `native-ubuntu-latest`;
 - Cross-platform Validation / `native-macos-latest`;
-- Required Analysis Compatibility / `Compatibility CodeQL (python)`.
+- CodeQL / `Analyze (python)`;
+- CodeQL / `Analyze (actions)`.
 
 Workflow and job names are distinct concepts in GitHub. When configuring rules, select the actual check contexts presented by a current pull request rather than assuming the human-readable workflow title is the exact stored context.
 
@@ -55,7 +56,7 @@ Require status checks to pass: ON
 Require branches to be up to date before merging: ON
 Do not require status checks on creation: OFF
 Block force pushes: ON
-Require code scanning results: OFF
+Require code scanning results: ON (CodeQL: errors, high_or_higher)
 Require code quality results: OFF
 Restrict code coverage: OFF
 Automatically request Copilot code review: OFF
@@ -94,7 +95,7 @@ Rebase is not an allowed merge method under the current ruleset. Merge commits a
 3. Confirm the rule targets `main` and is Active.
 4. Confirm the solo-maintainer protection profile above.
 5. Confirm Allowed merge methods is `Squash` only.
-6. Confirm all seven required check contexts are present.
+6. Confirm all eight required check contexts and CodeQL code scanning are present.
 7. Confirm required approvals remains `0` while the repository has no independent maintainer reviewer.
 8. Confirm conversation resolution, linear history, branch-up-to-date, restricted deletion, and blocked force pushes remain enabled; confirm required signed commits remains OFF.
 9. Leave the current bypass list unchanged unless a separate repository-hardening decision explicitly changes it.
@@ -108,7 +109,7 @@ Use a safe controlled PR and prove all of the following from live GitHub behavio
 2. The PR cannot ordinarily merge when `governance-check` fails.
 3. The PR cannot ordinarily merge when `runtime-tests` fails.
 4. The PR cannot ordinarily merge when any native Windows, Ubuntu, or macOS job fails.
-5. The PR cannot ordinarily merge when the required Compatibility CodeQL job fails or is missing.
+5. The PR cannot ordinarily merge when the required `Analyze (python)` or `Analyze (actions)` CodeQL job fails, is missing, or triggers a blocking code-scanning alert.
 6. The PR cannot ordinarily merge with unresolved review conversations.
 7. The branch must be up to date before merge.
 8. Squash is the only ordinary merge method offered by the ruleset.

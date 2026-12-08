@@ -18,11 +18,17 @@ import jsonschema
 
 ROOT = Path(__file__).resolve().parents[1]
 FROZEN_HISTORICAL_V1 = "FROZEN_HISTORICAL_V1"
+HISTORICAL_SNAPSHOT_V1_12_3 = "HISTORICAL_SNAPSHOT_V1_12_3"
 CANDIDATE_STATIC_V2 = "CANDIDATE_STATIC_V2"
 FROZEN_MANIFEST_SHA = "9f49a29827513199ae16ea29b8e75bfbb90ca38d"
 FROZEN_SOURCE_SHA = "bf6f14316fa8814eeac91440c4a7d70be0d04b9e"
 FROZEN_GUIDANCE_DIGEST = "f989ac579875fbcd349f812fa6e241ba5c8505f9f940abcb5e0e30006f1606ab"
-MANIFEST = "machine/ui/uix9-live-guidance-manifest.v1.json"
+HISTORICAL_SNAPSHOT_SHA = "90345318fa93a6f2874ded1cd03ecfa9fe760bc2"
+HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST = "2d0c03e755b830e749ed9842d84cb6263d1aa81bea38c1cec43ac7c321bd060c"
+HISTORICAL_MANIFEST = "machine/ui/uix9-live-guidance-manifest.v1.json"
+LIVE_MANIFEST = "machine/ui/uix9-live-guidance-manifest.v2.json"
+LIVE_MANIFEST_SCHEMA = "machine/schemas/uix-live-guidance-manifest.v2.schema.json"
+MANIFEST = HISTORICAL_MANIFEST
 IDENTITY = "machine/ui/uix9b-live-proof-v2-identity.json"
 EVALUATOR = "scripts/uix9_live_metric_evaluator_v2.py"
 VALIDATOR = "scripts/uix9_live_proof_runner.py"
@@ -32,6 +38,13 @@ ALGORITHM = "sha256(sorted(path<TAB>sha256<TAB>role<TAB>revision_identity> joine
 VERSION = "uix9-candidate-static-evidence-v2.0.0"
 EVALUATOR_VERSION = "uix9b-live-metric-evaluator-v2.0.0"
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
+AUTHORIZED_LIVE_V2_DELTAS: dict[str, tuple[str, str, str]] = {
+    "skills/arbiter/SKILL.md": (
+        "0028a89122d237e05460a2c7f0ded79144b07b0b4cd337a5a5c9268c6860c339",
+        "11c4e28e552ff60ff9910d790534a0192238c1b96494e9856a968003c040e80e",
+        "ARBITER_ROUTINE_CHANGELOG_POLICY_2026-12-08",
+    ),
+}
 
 
 class EvidenceError(ValueError):
@@ -83,7 +96,7 @@ def _git(root: Path, *args: str) -> bytes:
 
 @lru_cache(maxsize=256)
 def _blob(root: Path, revision: str, relative: str) -> bytes:
-    if revision not in {FROZEN_MANIFEST_SHA, FROZEN_SOURCE_SHA} or not SHA40.fullmatch(revision):
+    if revision not in {FROZEN_MANIFEST_SHA, FROZEN_SOURCE_SHA, HISTORICAL_SNAPSHOT_SHA} or not SHA40.fullmatch(revision):
         raise EvidenceError("unrecognized frozen revision")
     path = "/".join(_parts(relative))
     tree = _git(root, "ls-tree", revision, "--", path).strip().split(b"\t", 1)
@@ -137,7 +150,144 @@ def _frozen_context(root: Path) -> dict[str, Any]:
     return {"context": FROZEN_HISTORICAL_V1, "manifest_snapshot_sha": FROZEN_MANIFEST_SHA, "manifest_sha256": _sha(manifest_raw), "source_sha": FROZEN_SOURCE_SHA, "guidance_digest": actual, "materials": materials}
 
 
-def _candidate_context(root: Path, manifest_path: str = MANIFEST) -> dict[str, Any]:
+def _historical_snapshot_context(root: Path) -> dict[str, Any]:
+    working_manifest_path = _repo_file(root, HISTORICAL_MANIFEST)
+    working_manifest_raw = working_manifest_path.read_bytes()
+    snapshot_manifest_raw = _blob(root, HISTORICAL_SNAPSHOT_SHA, HISTORICAL_MANIFEST)
+    if _text(working_manifest_raw, HISTORICAL_MANIFEST) != _text(snapshot_manifest_raw, HISTORICAL_MANIFEST):
+        raise EvidenceError("historical V1 manifest modified from preservation snapshot")
+    manifest, _ = _git_json(root, HISTORICAL_SNAPSHOT_SHA, HISTORICAL_MANIFEST)
+    if manifest.get("canonical_sha") != FROZEN_SOURCE_SHA or manifest.get("guidance_digest") != HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST:
+        raise EvidenceError("historical snapshot manifest identity changed")
+    raw_materials = manifest.get("materials")
+    if not isinstance(raw_materials, list) or not raw_materials:
+        raise EvidenceError("malformed historical snapshot materials")
+    materials, seen = [], set()
+    for item in raw_materials:
+        if not isinstance(item, dict):
+            raise EvidenceError("malformed historical snapshot material")
+        relative = item.get("path")
+        if relative in seen:
+            raise EvidenceError(f"duplicate historical snapshot material: {relative}")
+        seen.add(relative)
+        raw = _blob(root, HISTORICAL_SNAPSHOT_SHA, relative)
+        content = _text(raw, relative)
+        digest = _sha(content.encode("utf-8"))
+        if digest != item.get("canonical_blob_digest"):
+            raise EvidenceError(f"historical snapshot material digest mismatch: {relative}")
+        role, revision = item.get("role"), item.get("revision_identity")
+        if not isinstance(role, str) or not role or not isinstance(revision, str) or not revision:
+            raise EvidenceError(f"incomplete historical snapshot material identity: {relative}")
+        materials.append({"path": relative, "role": role, "revision_identity": revision, "sha256": digest, "content": content})
+    actual = _records_digest(materials)
+    if not materials or actual != HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST:
+        raise EvidenceError("historical snapshot guidance digest mismatch")
+    return {
+        "context": HISTORICAL_SNAPSHOT_V1_12_3,
+        "manifest_path": HISTORICAL_MANIFEST,
+        "manifest_snapshot_sha": HISTORICAL_SNAPSHOT_SHA,
+        "manifest_sha256": _sha(snapshot_manifest_raw),
+        "source_sha": HISTORICAL_SNAPSHOT_SHA,
+        "declared_experiment_base_sha": FROZEN_SOURCE_SHA,
+        "guidance_digest": actual,
+        "historical_approval_inherited": False,
+        "materials": materials,
+    }
+
+
+def validate_live_v2_manifest_semantics(
+    root: Path,
+    manifest: dict[str, Any],
+    schema_path: Path | None = None,
+) -> dict[str, Any]:
+    """Validate live V2 guidance manifest schema, predecessor lineage, and authorized deltas."""
+    resolved_schema = schema_path or _repo_file(root, LIVE_MANIFEST_SCHEMA)
+    try:
+        schema = json.loads(resolved_schema.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        jsonschema.Draft202012Validator(schema).validate(manifest)
+    except (OSError, json.JSONDecodeError, jsonschema.exceptions.SchemaError, jsonschema.exceptions.ValidationError) as exc:
+        raise EvidenceError(f"live V2 manifest schema failure: {exc}") from exc
+
+    if manifest.get("historical_approval_inherited") is not False:
+        raise EvidenceError("candidate manifest must not inherit historical approval")
+    if manifest.get("canonical_sha") != HISTORICAL_SNAPSHOT_SHA:
+        raise EvidenceError("live V2 manifest canonical_sha mismatch")
+    if (
+        manifest.get("frozen_experiment_base_sha") != FROZEN_SOURCE_SHA
+        or manifest.get("predecessor_manifest_path") != HISTORICAL_MANIFEST
+        or manifest.get("predecessor_snapshot_sha") != HISTORICAL_SNAPSHOT_SHA
+        or manifest.get("predecessor_guidance_digest") != HISTORICAL_SNAPSHOT_GUIDANCE_DIGEST
+    ):
+        raise EvidenceError("live V2 manifest predecessor identity mismatch")
+
+    predecessor = _historical_snapshot_context(root)
+    pred_manifest, _ = _git_json(root, HISTORICAL_SNAPSHOT_SHA, HISTORICAL_MANIFEST)
+    if manifest.get("excluded_from_treatment") != pred_manifest.get("excluded_from_treatment"):
+        raise EvidenceError("live V2 manifest excluded_from_treatment drift")
+
+    pred_by_path = {item["path"]: item for item in predecessor["materials"]}
+    curr_by_path: dict[str, dict[str, Any]] = {}
+    for item in manifest["materials"]:
+        path = item["path"]
+        if path in curr_by_path:
+            raise EvidenceError(f"duplicate candidate material: {path}")
+        curr_by_path[path] = item
+    if set(curr_by_path) != set(pred_by_path):
+        raise EvidenceError("live V2 manifest material path set mismatch")
+    for path, curr_item in curr_by_path.items():
+        if curr_item["role"] != pred_by_path[path]["role"]:
+            raise EvidenceError(f"live V2 manifest role drift: {path}")
+
+    deltas_by_path: dict[str, dict[str, Any]] = {}
+    for delta in manifest["authorized_revision_delta"]:
+        path = delta["path"]
+        if path in deltas_by_path:
+            raise EvidenceError(f"duplicate authorized revision delta: {path}")
+        if path not in pred_by_path:
+            raise EvidenceError(f"unknown delta path: {path}")
+        deltas_by_path[path] = delta
+
+    for path, delta in deltas_by_path.items():
+        pred_item = pred_by_path[path]
+        curr_item = curr_by_path[path]
+        if delta["previous_digest"] != pred_item["sha256"]:
+            raise EvidenceError(f"delta previous_digest mismatch: {path}")
+        if delta["current_digest"] != curr_item["canonical_blob_digest"]:
+            raise EvidenceError(f"delta current_digest mismatch: {path}")
+        if delta["revision_identity"] != curr_item["revision_identity"]:
+            raise EvidenceError(f"delta revision_identity mismatch: {path}")
+        if delta["current_digest"] == delta["previous_digest"]:
+            raise EvidenceError(f"no-op authorized revision delta: {path}")
+        if delta["revision_identity"] == pred_item["revision_identity"]:
+            raise EvidenceError(f"delta revision_identity unchanged: {path}")
+
+    for path, curr_item in curr_by_path.items():
+        if path in deltas_by_path:
+            continue
+        pred_item = pred_by_path[path]
+        if curr_item["canonical_blob_digest"] != pred_item["sha256"]:
+            raise EvidenceError(f"undeclared material digest change: {path}")
+        if curr_item["revision_identity"] != pred_item["revision_identity"]:
+            raise EvidenceError(f"undeclared revision_identity change: {path}")
+
+    if set(deltas_by_path) != set(AUTHORIZED_LIVE_V2_DELTAS):
+        raise EvidenceError("unauthorized live V2 delta path set")
+    for path, expected_tuple in AUTHORIZED_LIVE_V2_DELTAS.items():
+        delta = deltas_by_path[path]
+        observed_tuple = (delta["previous_digest"], delta["current_digest"], delta["revision_identity"])
+        if observed_tuple != expected_tuple:
+            raise EvidenceError(f"unauthorized live V2 delta revision: {path}")
+
+    return predecessor
+
+
+def _candidate_context(
+    root: Path,
+    manifest_path: str = LIVE_MANIFEST,
+    *,
+    enforce_v2_contract: bool | None = None,
+) -> dict[str, Any]:
     path = _repo_file(root, manifest_path)
     raw = path.read_bytes()
     try:
@@ -146,6 +296,11 @@ def _candidate_context(root: Path, manifest_path: str = MANIFEST) -> dict[str, A
         raise EvidenceError("malformed candidate guidance manifest") from exc
     if not isinstance(manifest, dict) or not isinstance(manifest.get("materials"), list):
         raise EvidenceError("malformed candidate guidance manifest")
+    enforce_v2 = (manifest_path == LIVE_MANIFEST) if enforce_v2_contract is None else enforce_v2_contract
+    if enforce_v2:
+        validate_live_v2_manifest_semantics(root, manifest)
+    elif "historical_approval_inherited" in manifest and manifest.get("historical_approval_inherited") is not False:
+        raise EvidenceError("candidate manifest must not inherit historical approval")
     materials, seen = [], set()
     for item in manifest["materials"]:
         if not isinstance(item, dict):
@@ -172,8 +327,10 @@ def _candidate_context(root: Path, manifest_path: str = MANIFEST) -> dict[str, A
 def guidance_context(root: Path, context: str) -> dict[str, Any]:
     if context == FROZEN_HISTORICAL_V1:
         return _frozen_context(root)
+    if context == HISTORICAL_SNAPSHOT_V1_12_3:
+        return _historical_snapshot_context(root)
     if context == CANDIDATE_STATIC_V2:
-        return _candidate_context(root)
+        return _candidate_context(root, LIVE_MANIFEST, enforce_v2_contract=True)
     raise EvidenceError(f"unsupported guidance context: {context}")
 
 

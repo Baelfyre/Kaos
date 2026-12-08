@@ -27,6 +27,47 @@ def assert_equal(name, actual, expected):
         raise AssertionError(f"{name}: expected {expected!r}, got {actual!r}")
 
 
+def test_strict_gate_accepts_routine_change_without_changelog():
+    base_ref = os.environ.get("GITHUB_BASE_REF", "").strip()
+    if not base_ref:
+        return
+
+    committed = gc.get_changed_paths(ROOT, "diff", "--name-only", f"origin/{base_ref}...HEAD")
+    if committed is None:
+        raise AssertionError(f"Could not compare the candidate with origin/{base_ref}")
+
+    working_tree = gc.get_changed_paths(ROOT, "diff", "--name-only") or []
+    staged = gc.get_changed_paths(ROOT, "diff", "--name-only", "--cached") or []
+    candidate_paths = set(committed + working_tree + staged)
+    if "scripts/governance_check.py" not in candidate_paths:
+        return
+
+    assert_equal("routine candidate has no changelog edit", "CHANGELOG.md" in candidate_paths, False)
+    assert_equal(
+        "routine candidate contains a significant source change",
+        any(path.startswith(("scripts/", ".github/workflows/")) for path in candidate_paths),
+        True,
+    )
+
+    original_argv = sys.argv
+    original_strict_validators = gc.run_strict_validators
+    original_dagger_check = gc.run_dagger_contract_check
+    sys.argv = [gc.__file__, "--strict"]
+    gc.run_strict_validators = lambda *_args: None
+    gc.run_dagger_contract_check = lambda *_args: None
+    try:
+        try:
+            gc.main()
+        except SystemExit as exc:
+            assert_equal("strict core gate with routine changelog omitted", exc.code, 0)
+        else:
+            raise AssertionError("Strict governance did not return an exit status")
+    finally:
+        sys.argv = original_argv
+        gc.run_strict_validators = original_strict_validators
+        gc.run_dagger_contract_check = original_dagger_check
+
+
 COVENANT_COMPLETE_PATHS = tuple(
     sorted((*COVENANT_IMPLEMENTATION_PATHS, "CHANGELOG.md", "README.json"))
 )
@@ -737,16 +778,12 @@ def main():
     assert_equal("forbidden artifacts", gc.is_forbidden_repo_path("artifacts/governance_report.txt"), True)
     assert_equal("forbidden runtime folder", gc.is_forbidden_repo_path(".agents/skills/dagger/SKILL.md"), True)
     assert_equal("allowed source file", gc.is_forbidden_repo_path("skills/arbiter/SKILL.md"), False)
-    assert_equal(
-        "missing changelog issue",
-        gc.get_changelog_issue(["scripts/governance_check.py"], False),
-        "Significant changes were detected without a matching CHANGELOG.md update.",
-    )
-    assert_equal("present changelog issue", gc.get_changelog_issue(["scripts/governance_check.py"], True), None)
+    assert_equal("required root changelog remains present in the contract", "CHANGELOG.md" in gc.REQUIRED_ROOT_FILES, True)
     assert_equal("advisory exit", gc.get_exit_code(False, 3), 0)
-    assert_equal("strict exit", gc.get_exit_code(True, 1), 1)
+    assert_equal("strict exit remains fail-closed for unrelated errors", gc.get_exit_code(True, 1), 1)
     assert_equal("repo path detection", gc.is_repo_relative_memory_path("scripts/governance_check.py"), True)
     assert_equal("external path ignored", gc.is_repo_relative_memory_path("C:/conductor/scripts/governance_check.py"), False)
+    test_strict_gate_accepts_routine_change_without_changelog()
     test_tracked_repo_files_only()
     test_artificer_governance_validator_is_registered()
     test_artificer_audit_renderer_is_registered_read_only()
