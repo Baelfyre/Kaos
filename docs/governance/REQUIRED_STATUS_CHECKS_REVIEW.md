@@ -23,7 +23,8 @@ BYPASS_CAPABILITY != GOVERNANCE_AUTHORIZATION
 | Cross-platform Validation | `native-windows-latest` | Required | Native Windows repository/runtime validation |
 | Cross-platform Validation | `native-ubuntu-latest` | Required | Native Ubuntu repository/runtime validation |
 | Cross-platform Validation | `native-macos-latest` | Required | Native macOS repository/runtime validation |
-| Required Analysis Compatibility | `Compatibility CodeQL (python)` | Required | Exact-head Python CodeQL compatibility signal required by the live ruleset |
+| CodeQL | `Analyze (python)` | Required | GitHub-managed Python CodeQL security analysis |
+| CodeQL | `Analyze (actions)` | Required | GitHub-managed Actions CodeQL security analysis |
 
 Additional checks required by a stricter future repository rule or a specific phase remain additive. This table is the current exact autonomous merge evidence inventory, not a bypass list.
 

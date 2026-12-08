@@ -208,7 +208,6 @@ PROMOTION_ASSURANCE_GOVERNANCE_PATHS = frozenset(
     {
         ".github/workflows/validate.yml",
         ".github/workflows/cross-platform-validation.yml",
-        ".github/workflows/required-analysis-compat.yml",
         ".github/workflows/governance-check.yml",
         ".github/workflows/signed-materialization.yml",
         "docs/validation/SIGNED_MATERIALIZATION_OPTIMIZATION_2026_08_16.md",
@@ -242,7 +241,6 @@ GOVERNANCE_EXACT_PATHS = frozenset(
         *REPOSITORY_CONTINUITY_STATE_PATHS,
         "AGENTS.md",
         ".github/workflows/governance-check.yml",
-        ".github/workflows/required-analysis-compat.yml",
         "docs/CONTRIBUTING.md",
         "machine/projections/portable-projection-index.v1.json",
         "machine/schemas/governance-policy.schema.json",

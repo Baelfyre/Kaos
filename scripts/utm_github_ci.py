@@ -18,7 +18,7 @@ REQUIRED_JOBS: dict[str, frozenset[str]] = {
     "Cross-platform Validation": frozenset({
         "native-windows-latest", "native-macos-latest", "native-ubuntu-latest",
     }),
-    "Required Analysis Compatibility": frozenset({"Compatibility CodeQL (python)"}),
+    "CodeQL": frozenset({"Analyze (python)", "Analyze (actions)"}),
     "Governance Check": frozenset({"governance-check"}),
 }
 
@@ -63,11 +63,25 @@ def verify_public_pr_ci(sha: str, branch: str, *, fetch=_get) -> dict[str, Any]:
         if int(data.get("total_count", len(runs))) > len(runs):
             raise ValueError("GitHub workflow inventory pagination incomplete")
         for name, required_jobs in REQUIRED_JOBS.items():
-            candidates = [
-                run for run in runs if isinstance(run, dict)
-                and run.get("name") == name and run.get("event") == "pull_request"
-                and run.get("head_branch") == branch and run.get("head_sha") == sha
-            ]
+            if name == "CodeQL":
+                candidates = [
+                    run for run in runs if isinstance(run, dict)
+                    and (
+                        run.get("path") == "dynamic/github-code-scanning/codeql"
+                        or run.get("name") == "CodeQL"
+                    )
+                    and run.get("head_sha") == sha
+                    and (
+                        (run.get("event") == "dynamic")
+                        or (run.get("event") == "pull_request" and run.get("head_branch") == branch)
+                    )
+                ]
+            else:
+                candidates = [
+                    run for run in runs if isinstance(run, dict)
+                    and run.get("name") == name and run.get("event") == "pull_request"
+                    and run.get("head_branch") == branch and run.get("head_sha") == sha
+                ]
             if not candidates:
                 result["missing_or_failed"].append(f"{name}:NOT_RUN")
                 continue

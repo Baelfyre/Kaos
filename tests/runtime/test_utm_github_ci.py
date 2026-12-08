@@ -11,12 +11,21 @@ BRANCH = "JEO/kaos-utm-enhancement-20261201"
 
 def valid_fetch(path: str):
     if path.startswith("/actions/runs?"):
-        return {"workflow_runs": [
-            {"id": i, "name": name, "event": "pull_request",
-             "head_sha": SHA, "head_branch": BRANCH, "status": "completed",
-             "conclusion": "success", "run_attempt": 1}
-            for i, name in enumerate(ci.REQUIRED_JOBS, start=100)
-        ]}
+        runs = []
+        for i, name in enumerate(ci.REQUIRED_JOBS, start=100):
+            if name == "CodeQL":
+                runs.append({
+                    "id": i, "name": "PR #1021", "path": "dynamic/github-code-scanning/codeql",
+                    "event": "dynamic", "head_sha": SHA, "head_branch": "refs/pull/1021/head",
+                    "status": "completed", "conclusion": "success", "run_attempt": 1,
+                })
+            else:
+                runs.append({
+                    "id": i, "name": name, "event": "pull_request",
+                    "head_sha": SHA, "head_branch": BRANCH, "status": "completed",
+                    "conclusion": "success", "run_attempt": 1,
+                })
+        return {"workflow_runs": runs}
     run_id = int(path.split("/")[3])
     name = list(ci.REQUIRED_JOBS)[run_id-100]
     jobs = [{"id": j, "name": n, "status": "completed", "conclusion": "success",
@@ -29,6 +38,20 @@ def test_four_workflows_and_required_platform_jobs_verified():
     assert len(record["workflows"]) == 4
     assert not record["missing_or_failed"]
     assert len(record["workflow_jobs_sha256"]) == 64
+
+
+def test_dynamic_codeql_missing_or_failed_job_fails_closed():
+    def missing_actions(path: str):
+        data = valid_fetch(path)
+        codeql_idx = list(ci.REQUIRED_JOBS).index("CodeQL")
+        if f"/actions/runs/{100 + codeql_idx}/jobs" in path:
+            data["jobs"] = [j for j in data["jobs"] if j["name"] != "Analyze (actions)"]
+            data["total_count"] = len(data["jobs"])
+        return data
+
+    record = ci.verify_public_pr_ci(SHA, BRANCH, fetch=missing_actions)
+    assert record["status"] != "PASS"
+    assert any("CodeQL/Analyze (actions):MISSING_OR_DUPLICATE" in x for x in record["missing_or_failed"])
 
 def test_missing_platform_job_not_pass():
     def missing(path):

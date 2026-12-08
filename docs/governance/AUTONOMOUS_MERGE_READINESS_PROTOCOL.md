@@ -63,7 +63,8 @@ runtime-tests
 native-windows-latest
 native-ubuntu-latest
 native-macos-latest
-Compatibility CodeQL (python)
+Analyze (python)
+Analyze (actions)
 ```
 
 Each required status context must appear exactly once. Duplicate required contexts or reintroduction of retired required contexts are policy drift and block ordinary autonomous merge readiness until reconciled.
@@ -100,9 +101,10 @@ The canonical exact required-check inventory is:
 | Cross-platform Validation | `native-windows-latest` |
 | Cross-platform Validation | `native-ubuntu-latest` |
 | Cross-platform Validation | `native-macos-latest` |
-| Required Analysis Compatibility | `Compatibility CodeQL (python)` |
+| CodeQL | `Analyze (python)` |
+| CodeQL | `Analyze (actions)` |
 
-Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. In particular, `Analyze (actions)` and `Analyze (python)` are not part of the current required merge profile.
+Supporting jobs may still execute inside a workflow, but they are not merge-required evidence unless their contexts are present in the exact current `Protect main` required-status profile. Native GitHub CodeQL code-scanning protection (`errors` and `high_or_higher` security alerts) also gates merges alongside these eight required contexts.
 
 Repository rules may become stricter and require additional checks. Additional required checks must also pass; this table is the maintainer-approved exact profile for the current Orchestra ruleset and must be reconciled whenever the live ruleset changes.
 

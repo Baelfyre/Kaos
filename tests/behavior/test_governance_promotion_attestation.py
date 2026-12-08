@@ -124,6 +124,30 @@ class PromotionAttestationTests(unittest.TestCase):
                 get=getter(api_fixture(source_checks=checks)),
             )
 
+    def test_spoofed_check_app_id_and_failed_codeql_fail_closed(self):
+        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
+        spoofed = [
+            {**run, "app": {"id": 99999}} if run["name"] == "Analyze (python)" else {**run, "app": {"id": 15368}}
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode(
+                "pull_request",
+                event,
+                get=getter(api_fixture(source_checks=spoofed)),
+            )
+
+        failed_codeql = [
+            {**run, "conclusion": "failure"} if run["name"] == "CodeQL" else dict(run)
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode(
+                "pull_request",
+                event,
+                get=getter(api_fixture(source_checks=failed_codeql)),
+            )
+
     def test_failed_required_source_check_fails_closed(self):
         event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
         checks = [dict(run) for run in CHECKS]
@@ -135,6 +159,30 @@ class PromotionAttestationTests(unittest.TestCase):
                 "pull_request",
                 event,
                 get=getter(api_fixture(source_checks=checks)),
+            )
+
+    def test_spoofed_check_app_id_and_failed_codeql_fail_closed(self):
+        event = {"pull_request": pr(12, "main", BASE, MATERIALIZE_REF, CARRIER)}
+        spoofed = [
+            {**run, "app": {"id": 99999}} if run["name"] == "Analyze (python)" else {**run, "app": {"id": 15368}}
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode(
+                "pull_request",
+                event,
+                get=getter(api_fixture(source_checks=spoofed)),
+            )
+
+        failed_codeql = [
+            {**run, "conclusion": "failure"} if run["name"] == "CodeQL" else dict(run)
+            for run in CHECKS
+        ]
+        with self.assertRaises(mod.PromotionAttestationError):
+            mod.determine_mode(
+                "pull_request",
+                event,
+                get=getter(api_fixture(source_checks=failed_codeql)),
             )
 
     def test_canonical_push_reuses_same_tree_assurance(self):

@@ -62,7 +62,8 @@ def test_missing_and_pending_evidence_waits():
     for case_id in (
         "no-check-data",
         "missing-runtime",
-        "missing-codeql-compatibility",
+        "missing-codeql-python",
+        "missing-codeql-actions",
         "queued-windows",
         "in-progress-macos",
         "head-not-reconfirmed",
@@ -80,7 +81,8 @@ def test_any_required_check_failure_blocks():
     for case_id in (
         "governance-failed",
         "runtime-failed",
-        "compatibility-codeql-failed",
+        "codeql-python-failed",
+        "codeql-actions-failed",
         "cross-platform-failed",
         "required-skipped",
         "required-cancelled",
@@ -144,7 +146,7 @@ def test_ruleset_and_merge_method_drift_block():
         "approval-requirement-drift",
         "merge-method-drift",
         "duplicate-ubuntu-required-context",
-        "retired-codeql-required-contexts",
+        "retired-codeql-compatibility-context",
         "selected-rebase",
         "signature-rule-enabled",
     ):
@@ -156,9 +158,9 @@ def test_required_status_context_profile_is_exact_and_unique():
     contexts = fixture_data()["expected_ruleset"]["required_status_contexts"]
     assert len(contexts) == len(set(contexts))
     assert contexts.count("native-ubuntu-latest") == 1
-    assert "Compatibility CodeQL (python)" in contexts
-    assert "Analyze (actions)" not in contexts
-    assert "Analyze (python)" not in contexts
+    assert "Analyze (python)" in contexts
+    assert "Analyze (actions)" in contexts
+    assert "Compatibility CodeQL (python)" not in contexts
 
 
 def test_bypass_capability_is_not_governance_authority():

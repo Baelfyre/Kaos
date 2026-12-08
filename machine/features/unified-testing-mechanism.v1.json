@@ -18,7 +18,7 @@
     "existing_mechanisms": [
       {"mechanism": "Overseer QA and readiness contracts", "disposition": "PARTIALLY_SOLVES", "evidence_refs": ["skills/overseer/SKILL.md"]},
       {"mechanism": "Dagger, Cipher, and Cloak specialist evidence", "disposition": "PARTIALLY_SOLVES", "evidence_refs": ["skills/dagger/SKILL.md", "skills/cipher/SKILL.md", "skills/cloak/SKILL.md"]},
-      {"mechanism": "validate and cross-platform CI workflows", "disposition": "PARTIALLY_SOLVES", "evidence_refs": [".github/workflows/validate.yml", ".github/workflows/cross-platform-validation.yml", ".github/workflows/required-analysis-compat.yml"]},
+      {"mechanism": "validate and cross-platform CI workflows", "disposition": "PARTIALLY_SOLVES", "evidence_refs": [".github/workflows/validate.yml", ".github/workflows/cross-platform-validation.yml"]},
       {"mechanism": "Autonomous Merge Readiness Protocol", "disposition": "PARTIALLY_SOLVES", "evidence_refs": ["docs/governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md"]}
     ],
     "expected_observable_improvement": "A representative pilot should show more complete and less ambiguous revision-bound test evidence with fewer omitted-risk stages, without materially increasing false positives, operator effort, token cost, or permanent governance complexity.",

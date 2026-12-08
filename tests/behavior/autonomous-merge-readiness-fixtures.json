@@ -7,7 +7,8 @@
     {"workflow": "Cross-platform Validation", "job": "native-windows-latest"},
     {"workflow": "Cross-platform Validation", "job": "native-ubuntu-latest"},
     {"workflow": "Cross-platform Validation", "job": "native-macos-latest"},
-    {"workflow": "Required Analysis Compatibility", "job": "Compatibility CodeQL (python)"}
+    {"workflow": "CodeQL", "job": "Analyze (python)"},
+    {"workflow": "CodeQL", "job": "Analyze (actions)"}
   ],
   "expected_ruleset": {
     "required_approvals": 0,
@@ -31,7 +32,8 @@
       "native-windows-latest",
       "native-ubuntu-latest",
       "native-macos-latest",
-      "Compatibility CodeQL (python)"
+      "Analyze (python)",
+      "Analyze (actions)"
     ]
   },
   "base_snapshot": {
@@ -68,7 +70,8 @@
         "native-windows-latest",
         "native-ubuntu-latest",
         "native-macos-latest",
-        "Compatibility CodeQL (python)"
+        "Analyze (python)",
+        "Analyze (actions)"
       ]
     },
     "checks": [
@@ -78,20 +81,23 @@
       {"workflow": "Cross-platform Validation", "job": "native-windows-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
       {"workflow": "Cross-platform Validation", "job": "native-ubuntu-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
       {"workflow": "Cross-platform Validation", "job": "native-macos-latest", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
-      {"workflow": "Required Analysis Compatibility", "job": "Compatibility CodeQL (python)", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"}
+      {"workflow": "CodeQL", "job": "Analyze (python)", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"},
+      {"workflow": "CodeQL", "job": "Analyze (actions)", "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "completed", "conclusion": "success"}
     ]
   },
   "pre_merge_cases": [
     {"id": "fully-green", "expected_disposition": "READY_FOR_MERGE"},
-    {"id": "reordered-required-contexts", "ruleset_overrides": {"required_status_contexts": ["native-macos-latest", "governance-check", "Compatibility CodeQL (python)", "native-ubuntu-latest", "validate", "native-windows-latest", "runtime-tests"]}, "expected_disposition": "READY_FOR_MERGE"},
+    {"id": "reordered-required-contexts", "ruleset_overrides": {"required_status_contexts": ["native-macos-latest", "governance-check", "Analyze (python)", "native-ubuntu-latest", "validate", "native-windows-latest", "Analyze (actions)", "runtime-tests"]}, "expected_disposition": "READY_FOR_MERGE"},
     {"id": "no-check-data", "overrides": {"checks": null}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
     {"id": "missing-runtime", "remove_check": "validate/runtime-tests", "expected_disposition": "WAIT_FOR_EVIDENCE"},
-    {"id": "missing-codeql-compatibility", "remove_check": "Required Analysis Compatibility/Compatibility CodeQL (python)", "expected_disposition": "WAIT_FOR_EVIDENCE"},
+    {"id": "missing-codeql-python", "remove_check": "CodeQL/Analyze (python)", "expected_disposition": "WAIT_FOR_EVIDENCE"},
+    {"id": "missing-codeql-actions", "remove_check": "CodeQL/Analyze (actions)", "expected_disposition": "WAIT_FOR_EVIDENCE"},
     {"id": "queued-windows", "check_overrides": {"Cross-platform Validation/native-windows-latest": {"status": "queued", "conclusion": null}}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
     {"id": "in-progress-macos", "check_overrides": {"Cross-platform Validation/native-macos-latest": {"status": "in_progress", "conclusion": null}}, "expected_disposition": "WAIT_FOR_EVIDENCE"},
     {"id": "governance-failed", "check_overrides": {"Governance Check/governance-check": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
     {"id": "runtime-failed", "check_overrides": {"validate/runtime-tests": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
-    {"id": "compatibility-codeql-failed", "check_overrides": {"Required Analysis Compatibility/Compatibility CodeQL (python)": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
+    {"id": "codeql-python-failed", "check_overrides": {"CodeQL/Analyze (python)": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
+    {"id": "codeql-actions-failed", "check_overrides": {"CodeQL/Analyze (actions)": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
     {"id": "cross-platform-failed", "check_overrides": {"Cross-platform Validation/native-ubuntu-latest": {"conclusion": "failure"}}, "expected_disposition": "BLOCK"},
     {"id": "required-skipped", "check_overrides": {"validate/validate": {"conclusion": "skipped"}}, "expected_disposition": "BLOCK"},
     {"id": "required-cancelled", "check_overrides": {"validate/runtime-tests": {"conclusion": "cancelled"}}, "expected_disposition": "BLOCK"},
@@ -113,8 +119,8 @@
     {"id": "unresolved-thread", "overrides": {"unresolved_review_threads": 1}, "expected_disposition": "BLOCK"},
     {"id": "approval-requirement-drift", "ruleset_overrides": {"required_approvals": 1}, "expected_disposition": "BLOCK"},
     {"id": "merge-method-drift", "ruleset_overrides": {"allowed_merge_methods": ["rebase"]}, "expected_disposition": "BLOCK"},
-    {"id": "duplicate-ubuntu-required-context", "ruleset_overrides": {"required_status_contexts": ["governance-check", "validate", "runtime-tests", "native-windows-latest", "native-ubuntu-latest", "native-ubuntu-latest", "native-macos-latest", "Compatibility CodeQL (python)"]}, "expected_disposition": "BLOCK"},
-    {"id": "retired-codeql-required-contexts", "ruleset_overrides": {"required_status_contexts": ["governance-check", "validate", "runtime-tests", "native-windows-latest", "native-ubuntu-latest", "native-macos-latest", "Analyze (actions)", "Analyze (python)"]}, "expected_disposition": "BLOCK"},
+    {"id": "duplicate-ubuntu-required-context", "ruleset_overrides": {"required_status_contexts": ["governance-check", "validate", "runtime-tests", "native-windows-latest", "native-ubuntu-latest", "native-ubuntu-latest", "native-macos-latest", "Analyze (python)", "Analyze (actions)"]}, "expected_disposition": "BLOCK"},
+    {"id": "retired-codeql-compatibility-context", "ruleset_overrides": {"required_status_contexts": ["governance-check", "validate", "runtime-tests", "native-windows-latest", "native-ubuntu-latest", "native-macos-latest", "Compatibility CodeQL (python)"]}, "expected_disposition": "BLOCK"},
     {"id": "selected-rebase", "overrides": {"selected_merge_method": "rebase"}, "expected_disposition": "BLOCK"},
     {"id": "signature-rule-enabled", "ruleset_overrides": {"require_signed_commits": true}, "expected_disposition": "BLOCK"},
     {"id": "bypass-used", "overrides": {"bypass_used": true}, "expected_disposition": "BLOCK"}

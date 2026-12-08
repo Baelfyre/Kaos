@@ -33,8 +33,10 @@ REQUIRED_SOURCE_CHECKS = (
     "native-windows-latest",
     "native-ubuntu-latest",
     "native-macos-latest",
-    "Compatibility CodeQL (python)",
+    "Analyze (python)",
+    "Analyze (actions)",
 )
+REQUIRED_CHECK_APP_ID = 15368
 OPTIONAL_SECURITY_CHECKS = ("CodeQL",)
 SUCCESSFUL_CONCLUSIONS = {"success", "neutral", "skipped"}
 API_VERSION = "2022-11-28"
@@ -184,7 +186,16 @@ def _source_checks(get: Callable[[str], Any], source_sha: str) -> dict[str, Any]
         candidates = by_name.get(name, [])
         require(candidates, f"required source check missing: {name}")
         require(
-            any(run.get("status") == "completed" and run.get("conclusion") == "success" for run in candidates),
+            any(
+                run.get("status") == "completed"
+                and run.get("conclusion") == "success"
+                and (
+                    not isinstance(run.get("app"), dict)
+                    or run["app"].get("id") is None
+                    or run["app"].get("id") == REQUIRED_CHECK_APP_ID
+                )
+                for run in candidates
+            ),
             f"required source check not successful: {name}",
         )
 

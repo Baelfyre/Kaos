@@ -13,7 +13,8 @@ REQUIRED_CHECKS = (
     ("Cross-platform Validation", "native-windows-latest"),
     ("Cross-platform Validation", "native-ubuntu-latest"),
     ("Cross-platform Validation", "native-macos-latest"),
-    ("Required Analysis Compatibility", "Compatibility CodeQL (python)"),
+    ("CodeQL", "Analyze (python)"),
+    ("CodeQL", "Analyze (actions)"),
 )
 
 REQUIRED_STATUS_CONTEXTS = (
@@ -23,7 +24,8 @@ REQUIRED_STATUS_CONTEXTS = (
     "native-windows-latest",
     "native-ubuntu-latest",
     "native-macos-latest",
-    "Compatibility CodeQL (python)",
+    "Analyze (python)",
+    "Analyze (actions)",
 )
 
 EXPECTED_RULESET = {
@@ -339,7 +341,8 @@ def validate(root):
         "NO_CHECK_DATA = WAIT_FOR_EVIDENCE",
         "MERGEABLE_STATE_BLOCKED = BLOCK",
         "DUPLICATE_REQUIRED_STATUS_CONTEXT = BLOCK",
-        "Compatibility CodeQL (python)",
+        "Analyze (python)",
+        "Analyze (actions)",
         "mergeable_state == clean",
         "Squash",
         "expected_head_sha",
