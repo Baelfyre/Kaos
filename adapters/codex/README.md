@@ -41,6 +41,16 @@ Use the standalone package in an isolated, explicitly trusted test workspace. Ke
 
 For governed work, the root must follow Conductor's routing contract before native dispatch. A named role registration does not authenticate authorization, prove governance clearance, or permit a child to exceed parent permissions. Specialists other than Conductor report re-entry needs instead of spawning other specialists. Apply the existing frozen contract and Arbiter gates before implementation; independent review remains required. The native package is a separately qualified execution path, not a replacement authority or an automatic production installation.
 
+### Advisory native route-plan helper (`route_plan.py`)
+
+In an opt-in native workspace, generate a deterministic advisory route plan mapping Conductor's workflow sequence to exported `kaos_*` roles without invoking or modifying default route-only MCP:
+
+```text
+python adapters/codex/route_plan.py --source . --prompt "<task>"
+```
+
+Route-plan output (`orchestra.codex-route-plan.v1`) is strictly informational (`route_only: true`, `advisory_only: true`, `authorizes_execution: false`). Consumers must call `validate_route_plan(plan, expected_source_commit=...)` before acting on it, reject stale or malformed plans fail-closed, and independently re-verify current host permissions, required approvals, and governance constraints before each native role invocation. `dagger` (`PLAN_ONLY_GATED`) and `scribe` (`EXECUTION_DISABLED_BY_DEFAULT`) remain non-dispatchable by default. Keeping only session-scoped native roles in an isolated workspace avoids global skills-catalog budget exhaustion.
+
 ## Optional deterministic coordination drafts
 
 For a bounded native-agent workflow, the host may serialize an explicitly decomposed initial Conductor plan with `adapters.codex.compile_coordination_draft.compile_graph` before requesting Tuner's semantic coordination review. This is an opt-in helper for the documented `tuner-protocol-v1` phase graph, not the runtime participant-based collaboration model, a new routing mechanism, or an installed agent. It is not invoked by the exporter or the default MCP path.

@@ -37,7 +37,7 @@ def test_public_brand_aliases_preserve_specialist_contracts_and_asset_bytes():
     assert root_manifest["name"] == "conductor"
     assert root_manifest["display_name"] == "Kontrolled Kaos"
     assert root_manifest["repository"] == "https://github.com/Baelfyre/Kaos"
-    assert root_manifest["version"] == "1.12.0"
+    assert root_manifest["version"] == load_json(".antigravity-plugin/plugin.json")["version"] == load_json(".codex-plugin/plugin.json")["version"] == load_json(".claude-plugin/plugin.json")["version"]
     assert set(manifest_specialists) == SPECIALISTS
     assert set(registered_specialists) == SPECIALISTS
     assert {

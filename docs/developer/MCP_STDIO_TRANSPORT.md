@@ -76,6 +76,10 @@ Align the host with MCP `2026-07-28`; do not weaken Orchestra `_meta` validation
 
 The Codex feature and server registration are host compatibility settings only. They do not authorize tool execution, governance approval, deployment, installed-integration refresh, or protected action.
 
+### Advisory route-plan metadata (`_meta["orchestra/routePlan"]`)
+
+When `RouteDecision.metadata` contains complete `agentic_workflow_profile` and `agentic_task_profile` structures, default `tools/call` responses also attach `_meta["orchestra/routePlan"]` (`schema_version: "orchestra.mcp-route-plan.v1"`). This metadata exposes bounded canonical identifiers (`primary_owner`, `required_specialists`, `sequence`, `authority_domains`, `execution_mode`, `risk_level`, `human_gate_required`, `escalation_reasons`, `selected_patterns`, `profile_id`, `source_task_id`) with `route_only: true`, `advisory_only: true`, `authorizes_execution: false`, and `governance_clearance: false`. Raw prompts and sensitive context are never copied into `_meta["orchestra/routePlan"]`, and incomplete workflow metadata omits the field cleanly while preserving default route-only acknowledgment semantics.
+
 ## Verify an actual `tools/call`
 
 `/mcp` proves startup, discovery, and tool projection. It does not by itself prove a tool invocation.
