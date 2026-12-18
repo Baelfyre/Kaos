@@ -163,10 +163,13 @@ def _is_negated(
         "edit",
     )
     conjunctions = tuple(re.finditer(r"\band\b", prefix))
-    if conjunctions:
-        suffix = prefix[conjunctions[-1].end():]
+    # Find the nearest coordinated reset even when a later conjunction
+    # introduces another action. Retain any explicit negation after that reset.
+    for conjunction in reversed(conjunctions):
+        suffix = prefix[conjunction.end():]
         if any(re.search(rf"(?<!\w){re.escape(verb)}(?!\w)", suffix) for verb in reset_verbs):
             prefix = suffix
+            break
 
     for phrase in negation_phrases:
         normalized = " ".join(str(phrase).casefold().split())

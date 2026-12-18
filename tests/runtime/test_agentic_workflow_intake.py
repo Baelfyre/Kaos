@@ -229,6 +229,33 @@ def test_intake_plan_and_trace_validate_against_machine_schemas():
     Draft202012Validator(trace_schema).validate(result["selection_trace"])
 
 
+@pytest.mark.parametrize(
+    ("prompt", "expected_gate"),
+    [
+        ("Do not merge and review the changelog and publish", True),
+        ("Do not merge and review the changelog and publish and deploy", True),
+        ("Do not merge and publish", False),
+        ("Do not merge and review the changelog", False),
+        ("Do not merge and review the changelog and do not publish", False),
+        ("Do not merge and do not review the changelog and publish", False),
+        ("Review the changelog and publish", True),
+    ],
+)
+def test_coordinated_negation_preserves_later_protected_action_gate(prompt, expected_gate):
+    contracts = load_agentic_workflow_contracts(ROOT)
+    result = plan_agentic_workflow_from_intake(
+        prompt=prompt,
+        metadata={},
+        current_source_identity="main@test",
+        derivation_policy=contracts["derivation_policy"],
+        specialist_authority_view=contracts["authority_view"],
+        specialist_registry=load_specialist_registry(ROOT),
+        execution_budget=load_execution_budget_contract(ROOT),
+    )
+    assert result["task_profile"]["protected_action_required"] is expected_gate
+    assert result["workflow_profile"]["human_gate_required"] is expected_gate
+
+
 def test_ci_audit_and_all_role_routing_alignment():
     contracts = load_agentic_workflow_contracts(ROOT)
     registry = load_specialist_registry(ROOT)
