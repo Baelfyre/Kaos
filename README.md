@@ -2,7 +2,7 @@
   <img src="./assets/branding/kontrolled-kaos-hero-banner.png" alt="Kontrolled Kaos: Dual K emblem and AI-Assisted Development Framework" width="100%" />
   <p><strong>Kontrolled Kaos</strong><br />AI-Assisted Development Framework</p>
   <p><a href="docs/setup/INSTALLATION.md">Install</a> | <a href="docs/reference/README.md">Documentation</a> | <a href="docs/reference/specialists/README.md">Specialists</a> | <a href="docs/governance/README.md">Governance</a> | <a href="CHANGELOG.md">Changelog</a></p>
-  <p><a href="https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0"><img src="https://img.shields.io/badge/published-v1.12.0-blue" alt="Published release v1.12.0" /></a> <a href="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml"><img src="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml/badge.svg" alt="Validation status" /></a> <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></p>
+  <p><a href="https://github.com/Baelfyre/Kaos/releases/tag/v1.12.3"><img src="https://img.shields.io/badge/published-v1.12.3-blue" alt="Published release v1.12.3" /></a> <a href="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml"><img src="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml/badge.svg" alt="Validation status" /></a> <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></p>
 </div>
 
 ## From Orchestra to Kontrolled Kaos
@@ -21,9 +21,9 @@ Kontrolled Kaos coordinates AI-assisted development across specialists for archi
 
 Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts and does not replace engineering judgment.
 
-**Development source:** package version `1.12.3` is a maintenance candidate (skipping `v1.12.2` by owner choice). The latest independently published GitHub release remains `v1.12.1`; the source-version update alone is not publication. No authenticated production runtime evidence provider exists yet (missing/unverified evidence fails closed), and experimental host-native Scribe and Dagger remain disabled.
+**Development source:** package version `1.12.4` is an unpublished adaptive-routing patch candidate. The latest published GitHub release is `v1.12.3`; updating source and version metadata does not publish a release. Exact-head independent review and required release-governance decisions remain pending. No authenticated production runtime evidence provider exists yet (missing/unverified evidence fails closed), and experimental host-native Scribe and Dagger remain disabled.
 
-The [v1.12.3 release candidate](docs/releases/v1.12.3-maintenance-release-candidate.md) adds trusted runtime evidence enforcement and opt-in Codex native specialist export/coordination helpers, alongside the opt-in UTM workflow from `v1.12.1`. Its [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable this option automatically.
+The [v1.12.4 release candidate](docs/releases/v1.12.4-adaptive-specialist-routing-release-candidate.md) carries the routing recovery updates in PR #1024 and adds adaptive specialist concurrency. Saver, Standard, and Extreme are resource preferences, not fixed specialist-count tiers; the explicit concurrency cap is a ceiling sized against independent work and eligible roles. Live provider capacity and automatic 429 backpressure remain unqualified. The [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable that option automatically.
 
 ## Quick start
 

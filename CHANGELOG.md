@@ -3,6 +3,8 @@
 - Fix Conductor planning so the OEE default of one parallel specialist acts as a fallback, not a hard ceiling when a selected Saver, Standard, or Extreme swarm mode has a separate run concurrency cap.
 - Size each parallel group from the cap, independent work units, and distinct eligible specialist roles; preserve all required specialist roles and keep progression-mode concurrency separate.
 - Keep provider dispatch pacing and automatic 429 backpressure outside this planner change; live provider capacity remains unqualified.
+- Reconcile the README.json release index to published v1.12.3 and the unpublished v1.12.4 candidate.
+- Align the Antigravity plugin manifest with v1.12.4 and include it in the host package version-surface consistency check.
 
 ## Unreleased: Specialist routing alignment and Codex native route-plan bridge (December 7, 2026)
 
