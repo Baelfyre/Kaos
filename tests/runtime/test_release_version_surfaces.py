@@ -4,10 +4,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED_VERSION = "1.12.3"
+EXPECTED_VERSION = "1.12.4"
 
 JSON_VERSION_SURFACES = (
     "plugin.json",
+    ".antigravity-plugin/plugin.json",
     ".codex-plugin/plugin.json",
     ".claude-plugin/plugin.json",
     "adapters/cursor/package.json",
@@ -31,12 +32,15 @@ def test_release_package_versions_are_consistent() -> None:
     observed[".claude-plugin/marketplace.json"] = _load_json(
         ".claude-plugin/marketplace.json"
     )["plugins"][0].get("version")
+    observed["README.json"] = _load_json("README.json")["repository"].get(
+        "package_version"
+    )
 
     plugin_xml = ET.parse(ROOT / "adapters/jetbrains/plugin.xml").getroot()
     observed["adapters/jetbrains/plugin.xml"] = plugin_xml.findtext("version")
 
     assert set(observed.values()) == {EXPECTED_VERSION}, observed
-    assert len(observed) == 11
+    assert len(observed) == 13
 
     host_update_contract = _load_json("machine/hosts/update-contract.v1.json")
     assert host_update_contract.get("package_version") == EXPECTED_VERSION

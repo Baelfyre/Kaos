@@ -12,21 +12,24 @@ MINIMIZE_EXECUTION_COST_WITHOUT_MINIMIZING_REQUIRED_EVIDENCE_OR_IMPLEMENTATION_Q
 
 Efficiency never permits skipping required governance, security, validation, authority, or implementation-quality checks.
 
-## OEE-1 Owner-first routing
+## OEE-1 Owner-first routing and adaptive swarm sizing
 
-1. Identify the owner of the current decision or output.
-2. Invoke that owner first.
-3. Keep at most one specialist active at a time by default.
-4. Do not pre-hydrate supporting specialists.
-5. Add a different specialist only when one of these is explicit:
-   - a material cross-domain ownership boundary;
-   - adversarial review is required by the phase;
-   - the current specialist returns `SPECIALIST_REROUTE_REQUIRED`.
-6. A specialist gets at most one retry after its initial attempt.
-7. An optional review cannot become blocking without explicit authority.
-8. Prefer sequential handoff over parallel fan-out.
+1. Identify the owner of the current decision or output and route that owner first.
+2. Select only specialists with distinct required ownership, evidence, or independent work.
+3. Treat Saver, Standard, and Extreme as resource preferences, not fixed specialist-count tiers.
+4. Parallelize only when the task explicitly contains independent work and the profile marks it parallelizable.
+5. Set the useful parallel group size to the minimum of:
+   - the explicit `swarm_concurrency_cap` bound to the selected resource mode;
+   - the number of independent work units;
+   - the number of distinct eligible specialists.
+6. Treat the cap as a ceiling, not a target. Do not fill unused capacity merely because it is available.
+7. When no Saver, Standard, or Extreme mode and swarm cap are established, use the one-specialist OEE fallback and continue with sequential handoffs.
+8. Keep dependent, coordinating, implementation, validation, and transition work in their required sequence.
+9. Do not pre-hydrate optional specialists. The presence of several potentially useful specialists is not sufficient reason to invoke them.
+10. A specialist gets at most one retry after its initial attempt. On resource exhaustion, stop launching new work, retain completed results, and resume only when capacity is available.
+11. An optional review cannot become blocking without explicit authority.
 
-The presence of several potentially useful specialists is not sufficient reason to invoke them.
+The required specialist set and the concurrent specialist group are different: use every specialist needed for required evidence, while sizing each parallel group from current task demand and the established cap.
 
 ## OEE-2 Earliest decisive evidence
 
