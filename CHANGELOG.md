@@ -1,3 +1,9 @@
+## Unreleased: Kontrolled Kaos v1.12.4 adaptive specialist routing (December 19, 2026)
+
+- Fix Conductor planning so the OEE default of one parallel specialist acts as a fallback, not a hard ceiling when a selected Saver, Standard, or Extreme swarm mode has a separate run concurrency cap.
+- Size each parallel group from the cap, independent work units, and distinct eligible specialist roles; preserve all required specialist roles and keep progression-mode concurrency separate.
+- Keep provider dispatch pacing and automatic 429 backpressure outside this planner change; live provider capacity remains unqualified.
+
 ## Unreleased: Specialist routing alignment and Codex native route-plan bridge (December 7, 2026)
 
 - Align deterministic intake classification (`machine/workflows/task-profile-derivation.v1.json`, `orchestra_runtime/domain/adaptive/intake.py`) with `VALIDATION`, `TRANSITION`, and `COORDINATION` domain signals, synthetic `ADVERSARIAL` plan-only matching, scoped restriction negation phrases, and compound validation span-overlap suppression (`coverage requirements`).

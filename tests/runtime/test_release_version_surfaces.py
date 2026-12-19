@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED_VERSION = "1.12.3"
+EXPECTED_VERSION = "1.12.4"
 
 JSON_VERSION_SURFACES = (
     "plugin.json",
