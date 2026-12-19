@@ -71,6 +71,21 @@ def test_n3_t1_single_owner_ui_review_derives_cloak_without_fanout():
     assert trace["authority_rule"] == "WORKFLOW_TOPOLOGY_CHANGE != AUTHORITY_EXPANSION"
 
 
+def test_n3_swarm_metadata_reaches_runtime_route_plan_without_forcing_fanout():
+    decision = _route(
+        "Review this responsive checkout screen for accessibility and layout issues.",
+        metadata={"swarm_mode": "STANDARD", "swarm_concurrency_cap": 3},
+    )
+
+    profile = decision.metadata["agentic_workflow_profile"]
+    telemetry = decision.metadata["agentic_workflow_telemetry"]
+    assert profile["required_specialists"] == ["cloak"]
+    assert profile["max_parallel_specialists"] == 3
+    assert profile["parallel_groups"] == []
+    assert telemetry["swarm_mode"] == "STANDARD"
+    assert telemetry["parallelism_cap_source"] == "EXPLICIT_SWARM_CAP"
+
+
 def test_n3_t2_multi_domain_implementation_composes_serial_oee_topology():
     prompt = (
         "Implement a responsive checkout flow with secure payment authorization "

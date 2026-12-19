@@ -453,6 +453,11 @@ class RouterService(IRouterService):
                 context.metadata.get("current_source_identity")
                 or f"{context.project_root}@{context.manifest_version}"
             ).strip()
+            swarm_context = {
+                key: context.metadata[key]
+                for key in ("swarm_mode", "swarm_concurrency_cap")
+                if key in context.metadata
+            }
             agentic_plan = plan_agentic_workflow_from_intake(
                 prompt=command.raw_input,
                 metadata=context.metadata,
@@ -462,6 +467,7 @@ class RouterService(IRouterService):
                 specialist_registry=registry,
                 execution_budget=execution_budget,
                 task_profile_claim=raw_task_profile,
+                swarm_context=swarm_context,
             )
 
             route_metadata["agentic_task_profile"] = agentic_plan["task_profile"]

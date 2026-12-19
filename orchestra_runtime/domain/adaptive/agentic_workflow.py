@@ -268,6 +268,8 @@ def select_agentic_workflow(
     task: TaskProfile,
     authorities: Mapping[str, SpecialistAuthority],
     budget: ExecutionBudget,
+    *,
+    parallelism_cap: int | None = None,
 ) -> tuple[AgenticWorkflowProfile, CriticContract | None]:
     if not isinstance(task, TaskProfile):
         raise TypeError("task must be TaskProfile")
@@ -328,7 +330,18 @@ def select_agentic_workflow(
         patterns.append("MULTI_AGENT")
     patterns = sorted(dict.fromkeys(patterns), key=PATTERN_ORDER.index)
 
-    max_parallel = int(budget.defaults["max_parallel_specialists"])
+    configured_parallelism_cap = (
+        budget.defaults["max_parallel_specialists"]
+        if parallelism_cap is None
+        else parallelism_cap
+    )
+    if isinstance(configured_parallelism_cap, bool) or not isinstance(
+        configured_parallelism_cap, int
+    ):
+        raise TypeError("parallelism_cap must be an integer")
+    if configured_parallelism_cap < 1 or configured_parallelism_cap > len(authorities):
+        raise ValueError("parallelism_cap must fit the canonical specialist roster")
+    max_parallel = configured_parallelism_cap
     parallel_groups: list[tuple[str, ...]] = []
     if (
         "MULTI_AGENT" in patterns
@@ -340,9 +353,14 @@ def select_agentic_workflow(
             specialist
             for specialist in required
             if specialist not in {"the-tuner", "ponytail", "overseer", "arbiter"}
-        ][:max_parallel]
-        if len(candidates) >= 2:
-            parallel_groups.append(tuple(candidates))
+        ]
+        useful_parallelism = min(
+            max_parallel,
+            task.independent_subtasks,
+            len(candidates),
+        )
+        if useful_parallelism >= 2:
+            parallel_groups.append(tuple(candidates[:useful_parallelism]))
 
     if len(required) == 1:
         concurrency_mode = "SINGLE_OWNER"

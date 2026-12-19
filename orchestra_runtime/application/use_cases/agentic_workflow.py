@@ -29,6 +29,7 @@ from ...domain.execution.capability_execution import (
 )
 from ...domain.orchestration.capability_routing import (
     ExecutionStage,
+    ModeResolution,
     OrchestrationModeState,
     evaluate_stage_gate,
     resolve_orchestration_mode,
@@ -59,11 +60,56 @@ def _validate_registry(
         )
 
 
+def _resolve_mode_resolution(capability_context: Mapping[str, Any]) -> ModeResolution:
+    mode_state = capability_context.get("mode_state")
+    if not isinstance(mode_state, OrchestrationModeState):
+        established_mode = capability_context.get("established_mode")
+        mode_state = OrchestrationModeState(
+            selected_mode=established_mode,
+            concurrency_cap=capability_context.get("concurrency_cap"),
+            established=bool(established_mode),
+            prompt_count=int(capability_context.get("mode_prompt_count", 0)),
+        )
+    return resolve_orchestration_mode(
+        mode_state,
+        requested_mode=capability_context.get("requested_mode"),
+        requested_cap=capability_context.get("requested_cap"),
+    )
+
+
+def _resolve_swarm_parallelism(
+    swarm_context: Mapping[str, Any] | None,
+) -> tuple[str | None, int | None, str]:
+    context = swarm_context or {}
+    raw_mode = context.get("swarm_mode")
+    raw_cap = context.get("swarm_concurrency_cap")
+    if raw_mode is None:
+        disposition = (
+            "UNBOUND_SWARM_CAP_IGNORED"
+            if raw_cap is not None
+            else "SWARM_MODE_NOT_SELECTED"
+        )
+        return None, None, disposition
+    if not isinstance(raw_mode, str):
+        raise TypeError("swarm_mode must be a string")
+    mode = raw_mode.strip().upper()
+    if mode not in {"SAVER", "STANDARD", "EXTREME"}:
+        raise ValueError("swarm_mode must be SAVER, STANDARD, or EXTREME")
+    if raw_cap is None:
+        return mode, None, "SWARM_CAP_UNKNOWN"
+    if isinstance(raw_cap, bool) or not isinstance(raw_cap, int):
+        raise TypeError("swarm_concurrency_cap must be an integer")
+    if raw_cap < 1:
+        raise ValueError("swarm_concurrency_cap must be positive")
+    return mode, raw_cap, "EXPLICIT_SWARM_CAP"
+
+
 def _build_capability_execution_plan(
     *,
     required_specialists: tuple[str, ...],
     capability_context: Mapping[str, Any],
     trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
+    mode_resolution: ModeResolution | None = None,
 ) -> dict[str, Any]:
     evaluated_at = str(capability_context.get("evaluated_at") or "2026-12-05T00:00:00Z")
     task_id = str(capability_context.get("task_id") or "awf-task")
@@ -105,19 +151,8 @@ def _build_capability_execution_plan(
         else {}
     )
 
-    mode_state = capability_context.get("mode_state")
-    if not isinstance(mode_state, OrchestrationModeState):
-        mode_state = OrchestrationModeState(
-            selected_mode=capability_context.get("established_mode"),
-            concurrency_cap=capability_context.get("concurrency_cap"),
-            established=bool(capability_context.get("established_mode")),
-            prompt_count=int(capability_context.get("mode_prompt_count", 0)),
-        )
-    mode_resolution = resolve_orchestration_mode(
-        mode_state,
-        requested_mode=capability_context.get("requested_mode"),
-        requested_cap=capability_context.get("requested_cap"),
-    )
+    if mode_resolution is None:
+        mode_resolution = _resolve_mode_resolution(capability_context)
 
     refresh_needed = should_refresh_capabilities(
         snapshot_available=bool(capability_context.get("snapshot_available", False)),
@@ -265,13 +300,27 @@ def _plan(
     derivation_reasons: Iterable[str] = (),
     risk_reconciliation: Mapping[str, object] | None = None,
     capability_context: Mapping[str, Any] | None = None,
+    swarm_context: Mapping[str, Any] | None = None,
     trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     authorities = parse_authority_view(specialist_authority_view)
     budget = validate_execution_budget(execution_budget)
     _validate_registry(specialist_registry, set(authorities))
 
-    profile, critic = select_agentic_workflow(task, authorities, budget)
+    mode_resolution = (
+        _resolve_mode_resolution(capability_context)
+        if capability_context is not None
+        else None
+    )
+    swarm_mode, parallelism_cap, parallelism_cap_source = _resolve_swarm_parallelism(
+        swarm_context
+    )
+    profile, critic = select_agentic_workflow(
+        task,
+        authorities,
+        budget,
+        parallelism_cap=parallelism_cap,
+    )
     risk_depth_floor = minimum_task_audit_depth(task)
     task_risk_floor = {
         "source": "TASK_PROFILE_RISK_LEVEL",
@@ -336,6 +385,8 @@ def _plan(
             "pattern_count": len(profile.selected_patterns),
             "parallel_specialist_peak": parallel_peak,
             "max_parallel_specialists": profile.max_parallel_specialists,
+            "swarm_mode": swarm_mode,
+            "parallelism_cap_source": parallelism_cap_source,
             "human_gate_required": profile.human_gate_required,
             "topology_effective": profile.topology_effective,
             "reentry_specialist_count": len(task.reentry_specialists),
@@ -348,6 +399,7 @@ def _plan(
                     required_specialists=profile.required_specialists,
                     capability_context=capability_context,
                     trusted_evidence_port=trusted_evidence_port,
+                    mode_resolution=mode_resolution,
                 )
             }
             if capability_context is not None
@@ -363,6 +415,7 @@ def plan_agentic_workflow(
     specialist_registry: Mapping[str, Any],
     execution_budget: Mapping[str, Any],
     capability_context: Mapping[str, Any] | None = None,
+    swarm_context: Mapping[str, Any] | None = None,
     trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     """Build an execution-effective topology from an explicit structured TaskProfile."""
@@ -376,6 +429,7 @@ def plan_agentic_workflow(
         source="STRUCTURED_TASK_PROFILE",
         derivation_reasons=("STRUCTURED_TASK_PROFILE_ACCEPTED",),
         capability_context=capability_context,
+        swarm_context=swarm_context,
         trusted_evidence_port=trusted_evidence_port,
     )
 
@@ -391,6 +445,7 @@ def plan_agentic_workflow_from_intake(
     execution_budget: Mapping[str, Any],
     task_profile_claim: Mapping[str, Any] | None = None,
     capability_context: Mapping[str, Any] | None = None,
+    swarm_context: Mapping[str, Any] | None = None,
     trusted_evidence_port: TrustedRuntimeEvidencePort | None = None,
 ) -> dict[str, Any]:
     """Derive a TaskProfile from ordinary intake and build the authority-safe topology."""
@@ -436,6 +491,7 @@ def plan_agentic_workflow_from_intake(
         derivation_reasons=reasons,
         risk_reconciliation=risk_reconciliation,
         capability_context=capability_context,
+        swarm_context=swarm_context,
         trusted_evidence_port=trusted_evidence_port,
     )
 

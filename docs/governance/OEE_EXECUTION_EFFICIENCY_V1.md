@@ -41,9 +41,14 @@ A higher tier may not begin until all required prior tiers are complete.
 
 ## Default execution budget
 
-- maximum parallel specialists: 1
+- default fallback for maximum parallel specialists: 1 when no run concurrency cap is established
 - specialist retry limit after the initial attempt: 1
 - owner-first routing required
+- an explicit `swarm_concurrency_cap` may exceed the fallback only with a selected Saver, Standard, or Extreme resource mode; it is a ceiling, not a target
+- useful parallelism is the minimum of that cap, eligible independent work units, and distinct specialists authorized for the work
+- resource modes are preferences, not fixed specialist-count tiers; the progression-mode cap is separate
+- when the swarm mode or its cap is missing, keep the one-specialist fallback
+- details and root-cause record: [Adaptive Specialist Concurrency](../routing/ADAPTIVE_SPECIALIST_CONCURRENCY.md)
 - broad search requires exhaustion of narrower search levels
 - reusable evidence must remain bound to exact source identity
 - full validation requires a stable candidate

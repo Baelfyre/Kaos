@@ -159,6 +159,135 @@ def test_plan_agentic_workflow_retains_mode_and_applies_ponytail_fallback() -> N
     assert cap_plan["stage_gate"]["qualified"] is False
 
 
+@pytest.mark.parametrize("swarm_mode", ["SAVER", "STANDARD", "EXTREME"])
+@pytest.mark.parametrize(
+    ("independent_subtasks", "expected_parallelism"),
+    [(2, 2), (5, 4)],
+)
+def test_full_specialist_plan_sizes_parallel_group_from_need_and_cap(
+    swarm_mode: str,
+    independent_subtasks: int,
+    expected_parallelism: int,
+) -> None:
+    contracts, registry, budget = _contracts()
+    result = plan_agentic_workflow(
+        task_profile=_task(
+            task_id=f"all-specialists-{swarm_mode.lower()}-{independent_subtasks}",
+            authority_domains=[
+                "BUSINESS_SCOPE",
+                "LEGAL_COMPLIANCE",
+                "TRANSITION",
+                "VALIDATION",
+                "ROUTING",
+                "COORDINATION",
+                "SECURITY",
+                "UI_UX",
+                "ADVERSARIAL",
+                "PERSISTENCE",
+                "DIAGRAM",
+                "DOCUMENTATION",
+                "ARCHITECTURE",
+                "IMPLEMENTATION",
+            ],
+            dependency_depth=1,
+            independent_subtasks=independent_subtasks,
+            parallelizable=True,
+        ),
+        specialist_authority_view=contracts["authority_view"],
+        specialist_registry=registry,
+        execution_budget=budget,
+        capability_context={
+            "established_mode": "DELEGATED",
+            "concurrency_cap": 2,
+            "snapshot_available": True,
+        },
+        swarm_context={
+            "swarm_mode": swarm_mode,
+            "swarm_concurrency_cap": 4,
+        },
+    )
+
+    profile = result["workflow_profile"]
+    capability_plan = result["capability_execution_plan"]
+    expected_roles = {
+        item["slug"]
+        for item in contracts["authority_view"]["specialists"]
+        if item["slug"] != "conductor"
+    }
+    assert set(profile["required_specialists"]) == expected_roles
+    assert profile["max_parallel_specialists"] == 4
+    assert profile["concurrency_mode"] == "PARALLEL_MULTI_AGENT"
+    assert len(profile["parallel_groups"]) == 1
+    assert len(profile["parallel_groups"][0]) == expected_parallelism
+    assert len(set(profile["parallel_groups"][0])) == expected_parallelism
+    assert capability_plan["mode_resolution"]["mode"] == "DELEGATED"
+    assert capability_plan["mode_resolution"]["concurrency_cap"] == 2
+    assert result["telemetry"]["swarm_mode"] == swarm_mode
+    assert result["telemetry"]["parallelism_cap_source"] == "EXPLICIT_SWARM_CAP"
+
+
+def test_unresolved_swarm_mode_does_not_apply_an_unbound_concurrency_cap() -> None:
+    contracts, registry, budget = _contracts()
+    result = plan_agentic_workflow(
+        task_profile=_task(
+            task_id="all-specialists-unresolved-cap",
+            authority_domains=[
+                "BUSINESS_SCOPE",
+                "LEGAL_COMPLIANCE",
+                "TRANSITION",
+                "VALIDATION",
+                "ROUTING",
+                "COORDINATION",
+                "SECURITY",
+                "UI_UX",
+                "ADVERSARIAL",
+                "PERSISTENCE",
+                "DIAGRAM",
+                "DOCUMENTATION",
+                "ARCHITECTURE",
+                "IMPLEMENTATION",
+            ],
+            dependency_depth=1,
+            independent_subtasks=5,
+            parallelizable=True,
+        ),
+        specialist_authority_view=contracts["authority_view"],
+        specialist_registry=registry,
+        execution_budget=budget,
+        capability_context={
+            "established_mode": "DELEGATED",
+            "concurrency_cap": 4,
+            "snapshot_available": True,
+        },
+        swarm_context={"swarm_concurrency_cap": 4},
+    )
+
+    profile = result["workflow_profile"]
+    capability_plan = result["capability_execution_plan"]
+    assert profile["max_parallel_specialists"] == 1
+    assert profile["parallel_groups"] == []
+    assert profile["concurrency_mode"] == "SEQUENTIAL_MULTI_AGENT"
+    assert capability_plan["mode_resolution"]["mode"] == "DELEGATED"
+    assert capability_plan["mode_resolution"]["concurrency_cap"] == 4
+    assert result["telemetry"]["parallelism_cap_source"] == "UNBOUND_SWARM_CAP_IGNORED"
+
+
+@pytest.mark.parametrize("invalid_cap", [0, True, 15, "4"])
+def test_invalid_swarm_concurrency_cap_fails_closed(invalid_cap: object) -> None:
+    contracts, registry, budget = _contracts()
+    with pytest.raises((TypeError, ValueError)):
+        plan_agentic_workflow(
+            task_profile=_task(),
+            specialist_authority_view=contracts["authority_view"],
+            specialist_registry=registry,
+            execution_budget=budget,
+            swarm_context={
+                "swarm_mode": "STANDARD",
+                "swarm_concurrency_cap": invalid_cap,
+            },
+        )
+
+
 def test_plan_agentic_workflow_blocks_mandatory_unverified_model_and_self_review() -> None:
     contracts, registry, budget = _contracts()
     blocked_model = plan_agentic_workflow(
