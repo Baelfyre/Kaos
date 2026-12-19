@@ -2,7 +2,7 @@
   <img src="./assets/branding/kontrolled-kaos-hero-banner.png" alt="Kontrolled Kaos: Dual K emblem and AI-Assisted Development Framework" width="100%" />
   <p><strong>Kontrolled Kaos</strong><br />AI-Assisted Development Framework</p>
   <p><a href="docs/setup/INSTALLATION.md">Install</a> | <a href="docs/reference/README.md">Documentation</a> | <a href="docs/reference/specialists/README.md">Specialists</a> | <a href="docs/governance/README.md">Governance</a> | <a href="CHANGELOG.md">Changelog</a></p>
-  <p><a href="https://github.com/Baelfyre/Kaos/releases/tag/v1.12.3"><img src="https://img.shields.io/badge/published-v1.12.3-blue" alt="Published release v1.12.3" /></a> <a href="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml"><img src="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml/badge.svg" alt="Validation status" /></a> <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></p>
+  <p><a href="https://github.com/Baelfyre/Kaos/releases/tag/v1.12.4"><img src="https://img.shields.io/badge/published-v1.12.4-blue" alt="Published release v1.12.4" /></a> <a href="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml"><img src="https://github.com/Baelfyre/Kaos/actions/workflows/validate.yml/badge.svg" alt="Validation status" /></a> <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></p>
 </div>
 
 ## From Orchestra to Kontrolled Kaos
@@ -21,9 +21,9 @@ Kontrolled Kaos coordinates AI-assisted development across specialists for archi
 
 Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts and does not replace engineering judgment.
 
-**Development source:** package version `1.12.4` is an unpublished adaptive-routing patch candidate. The latest published GitHub release is `v1.12.3`; updating source and version metadata does not publish a release. Exact-head independent review and required release-governance decisions remain pending. No authenticated production runtime evidence provider exists yet (missing/unverified evidence fails closed), and experimental host-native Scribe and Dagger remain disabled.
+**Current release:** Kontrolled Kaos `v1.12.4` is published at commit `489ff8a178c0248b398fb5bcba00c4efd1cf4cae`. It includes deterministic routing recovery and adaptive specialist concurrency. Saver, Standard, and Extreme are resource preferences, not fixed specialist-count tiers; the run-scoped concurrency cap bounds each parallel group. The release qualifies deterministic planning and route metadata. Live provider dispatch, provider capacity, and automatic 429 backpressure or recovery remain unqualified. No authenticated production runtime evidence provider exists yet (missing or unverified evidence fails closed), and experimental host-native Scribe and Dagger remain disabled.
 
-The [v1.12.4 release candidate](docs/releases/v1.12.4-adaptive-specialist-routing-release-candidate.md) carries the routing recovery updates in PR #1024 and adds adaptive specialist concurrency. Saver, Standard, and Extreme are resource preferences, not fixed specialist-count tiers; the explicit concurrency cap is a ceiling sized against independent work and eligible roles. Live provider capacity and automatic 429 backpressure remain unqualified. The [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable that option automatically.
+The [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable that option automatically.
 
 ## Quick start
 
@@ -88,7 +88,7 @@ Release governance uses a proportional [evidence-first relevance, validation, an
 
 ## Latest release
 
-**[Kontrolled Kaos v1.12.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0)** is the latest published GitHub source/plugin release. It introduces the Kontrolled Kaos identity and updated host entry points, while retaining the existing specialists and governed workflow. See the [v1.12.0 changes and limitations](docs/reference/releases/v1.12.0.md), [release history](docs/reference/releases/README.md), and [changelog](CHANGELOG.md).
+**[Kontrolled Kaos v1.12.4](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.4)** is the latest published GitHub source/plugin release and points to commit `489ff8a178c0248b398fb5bcba00c4efd1cf4cae`. See the [release history](docs/reference/releases/README.md) and [changelog](CHANGELOG.md).
 
 ## Support
 
