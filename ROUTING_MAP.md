@@ -35,6 +35,7 @@ After Conductor classification, do not load it for a clear single-owner fast rou
 | Database, schema, migration, ORM, persistence semantics | `chronicler` | Persistence owner is clear |
 | Migration risk contract, production compatibility, locking, backfill, index and constraint migration semantics | `chronicler` | Migration planning or migration-risk assessment is requested; execution remains with `ponytail` |
 | UI/UX, accessibility, responsive layout, interaction design | `cloak` | Frontend design owner is clear |
+| Focused lookup of supplemental UI/UX references | `cloak` | Explicit `/uiux-reference` command; exact registry source pin and reference-only boundary apply |
 | QA strategy, validation evidence, release-readiness checks | `overseer` | Validation owner is clear |
 | Documentation production and editing | `scribe` | Documentation execution owner is clear |
 | Domain narrative, glossary, requirements, research/capstone, as-built documentation | `scribe` | Documentation and knowledge structuring; technical and governance decisions remain with their owning specialists |
@@ -47,6 +48,10 @@ After Conductor classification, do not load it for a clear single-owner fast rou
 | Broad, unclear, or overlapping requests | `conductor` | Ownership overlaps, dependencies exist, or route split is unclear |
 | Cross-specialist contract coordination | `the-tuner` | Conductor has classified material multi-domain dependencies, governance-contract invalidation, missing ownership, contradiction, stale contract, or late boundary crossing |
 | Frontend/backend synchronicity | `conductor` -> `the-tuner` | Frozen packet and authority exist |
+
+## Supplemental UI/UX Reference Access
+
+The explicit `/uiux-reference` command routes to Cloak through existing UI/UX ownership. Cloak reads the exact source commit and manifest digest recorded in [the Registry integration guide](docs/project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md), then selects only references mapped to the current task. A missing or mismatched pin returns `NEEDS EVIDENCE`; there is no automatic floating-branch fallback. This access path is advisory and does not add a dependency or design gate.
 
 ## OR-GOV-5 Architecture Governance Intake
 

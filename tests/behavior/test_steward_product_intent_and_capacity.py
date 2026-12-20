@@ -423,21 +423,21 @@ def test_t10_single_client_prototype_future_tenancy_intent():
 # ==============================================================================
 # STEP 15 — Negative Tests: Specialist Authority Boundaries
 # ==============================================================================
-def test_negative_steward_does_not_invent_numbers_or_select_architecture():
+def test_negative_steward_does_not_invent_numbers_or_approve_architecture():
     """Prove The Steward does NOT:
     - invent RPS, users, tenants, budget, latency targets, availability targets
     - force multi-tenancy or distributed architecture
-    - select Redis, Kafka, microservices, Kubernetes
-    - perform schema migrations
+    - make the final stack selection or approve architecture
+    - provision infrastructure or perform schema migrations
     - grant implementation authority
     """
     forbidden_steward_actions = {
         "invent_unverified_rps": False,
         "invent_unverified_users": False,
         "force_distributed_architecture": False,
-        "select_infrastructure_redis": False,
-        "select_infrastructure_kafka": False,
-        "select_infrastructure_kubernetes": False,
+        "make_final_stack_selection": False,
+        "approve_architecture": False,
+        "provision_infrastructure": False,
         "perform_database_migrations": False,
         "grant_implementation_authority": False,
     }
@@ -447,8 +447,9 @@ def test_negative_steward_does_not_invent_numbers_or_select_architecture():
         assert executed is False, f"The Steward must not perform: {action}"
 
     steward_skill = (ROOT / "skills" / "the-steward" / "SKILL.md").read_text(encoding="utf-8")
-    assert "The Steward does NOT choose infrastructure" in steward_skill
-    assert "Steward never selects Redis, Kafka, microservices, Kubernetes, or replicas" in steward_skill
+    assert "requirements-fit technology assessment" in steward_skill
+    assert "Clockwork owns technical feasibility, architecture, final stack selection" in steward_skill
+    assert "The Steward does not approve architecture" in steward_skill
     assert "Produces decisions and constraints, never code" in steward_skill
 
 
