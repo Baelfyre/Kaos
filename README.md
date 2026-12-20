@@ -49,6 +49,7 @@ Conductor chooses the smallest useful specialist route. [Compatibility](docs/set
 | --- | --- | --- |
 | **Specialist coordination** | Focused roles, bounded execution, and handoffs | Tool access never creates permission |
 | **Assurance and governance** | Evidence-based validation and human-controlled boundaries | Passing tests never authorizes a merge |
+| **Technology stack fit** | When a trusted Registry release includes it, `/compliance-registry catalog` supports a requirements-fit stack shortlist | Advisory only; current `registry-v0.4.0` lacks the catalog; Clockwork owns feasibility and final selection |
 | **Security and adversarial review** | [Cipher](skills/cipher/SKILL.md) provides scoped, evidence-based source review; [Dagger](skills/dagger/SKILL.md) supports authorized adversarial validation planning | Cipher runtime and live penetration testing remain unqualified; Dagger execution requires exact target-owner authorization, Conductor routing, a non-production target, and a passing guardrail |
 | **Optional visual refinement** | [Cloak](skills/cloak/SKILL.md) offers optional [8-point spacing and visual refinement](skills/cloak/VISUAL_REFINEMENT_8PT_GUIDE.md) | Advisory under project tokens, accessibility, and responsive behavior; rendered effectiveness needs rendered evidence |
 | **Supplemental UI/UX references** | The `/uiux-reference` command lets Cloak consult a pinned, category-routed reference shelf | Optional reference material; not a design gate, compliance rule, or dependency source |
