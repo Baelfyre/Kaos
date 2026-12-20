@@ -109,13 +109,13 @@ def test_unknown_host_fails_closed_for_record_and_plan() -> None:
 
 
 def test_update_status_is_deterministic_without_network_or_mutation() -> None:
-    available = build_host_update_plan("codex", latest_version="v1.13.0", root=ROOT)
+    available = build_host_update_plan("codex", latest_version="v1.13.1", root=ROOT)
     current = build_host_update_plan("codex", latest_version=CURRENT_VERSION, root=ROOT)
     ahead = build_host_update_plan("codex", latest_version="1.6.0", root=ROOT)
     unchecked = build_host_update_plan("codex", root=ROOT)
 
     assert available.update_status == "UPDATE_AVAILABLE"
-    assert available.latest_version == "1.13.0"
+    assert available.latest_version == "1.13.1"
     assert current.update_status == "UP_TO_DATE"
     assert ahead.update_status == "LOCAL_AHEAD"
     assert unchecked.update_status == "NOT_CHECKED"

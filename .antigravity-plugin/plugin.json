@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "kaos",
   "displayName": "Kontrolled Kaos",
-  "version": "1.12.4",
+  "version": "1.13.0",
   "description": "An AI-Assisted Development Framework that routes work through Conductor and the established specialist skills while preserving human authority.",
   "logo": "assets/branding/kontrolled-kaos-dual-k-emblem.png",
   "suggestedPrompts": [
@@ -15,6 +15,11 @@
   "homepage": "https://github.com/Baelfyre/Kaos",
   "repository": "https://github.com/Baelfyre/Kaos",
   "license": "MIT",
-  "keywords": ["kaos", "AI-assisted development", "governance", "specialist skills"],
+  "keywords": [
+    "kaos",
+    "AI-assisted development",
+    "governance",
+    "specialist skills"
+  ],
   "skills": "./brand-skills/"
 }
