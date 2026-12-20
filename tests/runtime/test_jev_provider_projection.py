@@ -1497,9 +1497,17 @@ def test_projection_cannot_issue_authority_and_uses_registry_producers() -> None
     state = _state()
     request = _request(_build(state))
     body = json.dumps(request, sort_keys=True)
-    registry_path = Path(__file__).resolve().parents[2] / "machine" / "specialists" / "registry.v1.json"
-    registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    registry_producers = {item["name"].casefold() for item in registry["specialists"]}
+    machine_root = Path(__file__).resolve().parents[2] / "machine" / "specialists"
+    registry = json.loads((machine_root / "registry.v1.json").read_text(encoding="utf-8"))
+    authority_view = json.loads((machine_root / "authority-view.v1.json").read_text(encoding="utf-8"))
+    reference_guidance_slugs = {
+        item["slug"]
+        for item in authority_view["specialists"]
+        if item["authority_class"] == "REFERENCE_GUIDANCE"
+    }
+    all_registry_producers = {item["name"].casefold() for item in registry["specialists"]}
+    assert reference_guidance_slugs.issubset(all_registry_producers)
+    registry_producers = all_registry_producers - reference_guidance_slugs
 
     assert _KNOWN_PRODUCERS == registry_producers
     assert set(_PRODUCER_EXPERTISE) == registry_producers

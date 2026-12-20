@@ -51,7 +51,7 @@ _JEV_OFFLINE_BUDGET_V1_MAX_DISSENT_RECORDS = 32
 _JEV_OFFLINE_BUDGET_V1_MAX_TRADEOFFS_PER_MITIGATION = 16
 _JEV_OFFLINE_BUDGET_V1_MAX_QUESTIONS = 54
 
-# Keep this snapshot aligned with machine/specialists/registry.v1.json.
+# Keep this snapshot aligned with executable evidence producers; reference-only entries are excluded.
 _KNOWN_PRODUCERS = frozenset(
     {
         "arbiter",

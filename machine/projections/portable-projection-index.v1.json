@@ -38,7 +38,7 @@
         {
           "source_id": "specialist_registry",
           "path": "machine/specialists/registry.v1.json",
-          "sha256": "c81ad36b21357217afcbb9b7150539229d32c0733ff6ea013926c1e0acaee0d3"
+          "sha256": "8eeab5fa3ec00105bb71e9f870c298887b5e630bff776f20c9804dc733801992"
         },
         {
           "source_id": "routing_contract",
@@ -90,7 +90,7 @@
         {
           "source_id": "specialist_registry",
           "path": "machine/specialists/registry.v1.json",
-          "sha256": "c81ad36b21357217afcbb9b7150539229d32c0733ff6ea013926c1e0acaee0d3"
+          "sha256": "8eeab5fa3ec00105bb71e9f870c298887b5e630bff776f20c9804dc733801992"
         },
         {
           "source_id": "routing_contract",
@@ -142,7 +142,7 @@
         {
           "source_id": "specialist_registry",
           "path": "machine/specialists/registry.v1.json",
-          "sha256": "c81ad36b21357217afcbb9b7150539229d32c0733ff6ea013926c1e0acaee0d3"
+          "sha256": "8eeab5fa3ec00105bb71e9f870c298887b5e630bff776f20c9804dc733801992"
         },
         {
           "source_id": "routing_contract",
