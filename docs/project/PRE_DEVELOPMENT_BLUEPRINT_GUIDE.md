@@ -24,7 +24,7 @@ Do not activate Scribe for documentation-neutral code, test, or evidence work wh
 | Dimension | Consider when applicable | Fact owner |
 | --- | --- | --- |
 | PRD — Product Requirements Document | Product goals, stakeholders, scope, requirements, and acceptance criteria | The Steward |
-| TRD — Technical Requirements Document | Architecture, selected stack, integration, technical constraints, and runtime boundaries | Clockwork |
+| TRD — Technical Requirements Document | Architecture, selected stack, integration, technical constraints, and runtime boundaries | Clockwork (final technical ownership); The Steward (requirements-fit shortlist) |
 | APPLICATION_FLOW — Application Flow | Screens and interactions, transitions, errors, recovery, and workflow sequence | Cloak and Clockwork, for their respective facts |
 | DESIGN_BRIEF — Design Brief | Brand, typography, layout, responsive behavior, components, and accessibility expectations | Cloak |
 | DATA_SCHEMA — Backend and Data Schema | Entities, contracts, storage, API/data relationships, ownership, and security/privacy requirements | Chronicler and Cipher, for their respective facts |

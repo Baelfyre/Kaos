@@ -2,13 +2,13 @@
 
 ## Canonical registry
 
-Orchestra's reusable compliance-intelligence source is `Baelfyre/Orchestra-Compliance-Registry`. Normal IDE governance uses a verified local snapshot managed by `scripts/compliance_registry.py`.
+The public repository is `Baelfyre/Kaos-Compliance-Registry`. Existing release schema v1 bundles retain the legacy internal identity `Baelfyre/Orchestra-Compliance-Registry`; GitHub currently redirects that API slug. Preserve immutable release identity and coordinate any canonical identity migration through a future versioned release. Normal IDE governance uses a verified local snapshot managed by `scripts/compliance_registry.py`.
 
 The public registry is readable by anyone. Canonical mutation authority is a separate repository-control concern. A fork, pull request, source-monitor result, arbitrary `main` snapshot, or self-consistent local ZIP is not a trusted registry release.
 
 A trusted network distribution must come from a non-draft, non-prerelease, immutable GitHub Release in the canonical registry repository. An air-gapped or pre-downloaded ZIP must be bound to a separately verified release-manifest SHA-256 supplied out of band. Internal hashes prove content integrity; the immutable canonical release or external manifest digest supplies provenance.
 
-The current trusted distribution is `registry-v0.1.0`, published as an immutable, non-draft, non-prerelease release. Canonical Registry `main` remains editable source state and may remain `DRAFT`; that source-state classification is distinct from the trust state of an immutable published distribution.
+The current trusted distribution is `registry-v0.4.0`, published as an immutable, non-draft, non-prerelease release. It predates the technology stack catalog and does not contain that file. Canonical Registry `main` remains editable source state and may remain `DRAFT`; that source-state classification is distinct from the trust state of an immutable published distribution.
 
 ## Machine-first integration after control-plane re-foundation
 
@@ -47,6 +47,8 @@ The exact query digest binds the downstream receipts to the query that actually 
 
 `/compliance-registry` enters through Conductor but delegates Registry cache lifecycle and query operations to the deterministic `scripts/compliance_registry.py` path. Conductor does not reinterpret Registry contents and Registry lifecycle success does not create governance or execution authority.
 
+The local `catalog` action is read-only and available only when the verified active bundle includes the versioned catalog file. It lists matrices or filters options with `--matrix`, `--option-id`, and `--search`; absence from the active release is reported without network fallback.
+
 `/compliance-review` enters through Conductor and follows the governed sequence:
 
 ```text
@@ -72,6 +74,12 @@ Record these identities whenever a compliance decision relies on registry knowle
 - Governor consumption receipt identity
 - Steward traceability receipt identity
 - Arbiter compliance gate result
+
+## Technology stack reference boundary
+
+The `catalog` action reads `registry/technology-stack-catalog.json` only from the verified active local release. It does not read editable Registry `main` or a pull request. The current trusted `registry-v0.4.0` lacks the catalog, so Kaos returns `NOT_IN_ACTIVE_RELEASE` until a later trusted release includes it.
+
+The catalog is a reference-only engineering aid, not a compliance source, obligation, receipt, legal interpretation, or architecture approval. It can help The Steward produce a requirements-fit shortlist with tradeoffs and unresolved facts. The Governor continues to assess applicable legal, regulatory, privacy, licensing, IP, and provider-policy constraints. Clockwork evaluates technical feasibility and owns architecture and final stack selection. No aggregate score or catalog entry creates a gate or authorization.
 
 ## Governor
 
@@ -101,4 +109,4 @@ Conductor routes the applicable governance owners. It does not interpret complia
 
 ## Compatibility boundary
 
-Registry v0.1.0 and Orchestra's current Registry client remain compatible through release schema version 1. Future Registry or Orchestra protocol revisions should negotiate explicit protocol/capability compatibility rather than infer compatibility from Orchestra SemVer alone. Broader Registry schema coverage and protocol-version negotiation are hardening work, not prerequisites for consuming the current immutable v0.1.0 distribution.
+Registry v0.4.0 and Orchestra's current Registry client remain compatible through release schema version 1. Future Registry or Orchestra protocol revisions should negotiate explicit protocol/capability compatibility rather than infer compatibility from Orchestra SemVer alone.

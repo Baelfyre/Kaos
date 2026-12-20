@@ -43,7 +43,7 @@
         {
           "source_id": "routing_contract",
           "path": "machine/routing/routes.v1.json",
-          "sha256": "640f5a95145520a7e6f360b4512ea2e7a92e2f9e841680ed716bb707f18be782"
+          "sha256": "be70b6d87423e6704411a86789775fcc2b76500881e7db99e297f1d3fce54323"
         },
         {
           "source_id": "host_capability_contract",
@@ -95,7 +95,7 @@
         {
           "source_id": "routing_contract",
           "path": "machine/routing/routes.v1.json",
-          "sha256": "640f5a95145520a7e6f360b4512ea2e7a92e2f9e841680ed716bb707f18be782"
+          "sha256": "be70b6d87423e6704411a86789775fcc2b76500881e7db99e297f1d3fce54323"
         },
         {
           "source_id": "host_capability_contract",
@@ -147,7 +147,7 @@
         {
           "source_id": "routing_contract",
           "path": "machine/routing/routes.v1.json",
-          "sha256": "640f5a95145520a7e6f360b4512ea2e7a92e2f9e841680ed716bb707f18be782"
+          "sha256": "be70b6d87423e6704411a86789775fcc2b76500881e7db99e297f1d3fce54323"
         },
         {
           "source_id": "host_capability_contract",

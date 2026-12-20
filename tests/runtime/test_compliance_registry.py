@@ -24,6 +24,7 @@ def _bundle(
     next_review_due=None,
     tamper_after_manifest=False,
     add_unlisted_file=False,
+    include_catalog=False,
 ):
     root = tmp_path / f"bundle-{sequence}-{len(list(tmp_path.glob('bundle-*')))}"
     registry = root / "registry"
@@ -62,6 +63,28 @@ def _bundle(
         registry / "providers.json",
         {"schema_version": 1, "providers": [{"provider_id": "APPLE", "name": "Apple"}]},
     )
+    if include_catalog:
+        _write_json(
+            registry / "technology-stack-catalog.json",
+            {
+                "schema_version": "kaos.technology-stack-catalog.v1",
+                "catalog_id": "kaos.technology-stack-catalog",
+                "catalog_version": "0.1.0",
+                "status": "DRAFT",
+                "authority": "REFERENCE_ONLY",
+                "matrices": [
+                    {
+                        "matrix_id": "web_frontends",
+                        "title": "Web frontend options",
+                        "columns": ["Option", "Strongest fit"],
+                        "rows": [
+                            {"row_id": "react", "values": {"Option": "React", "Strongest fit": "Interactive web apps"}},
+                            {"row_id": "vue", "values": {"Option": "Vue", "Strongest fit": "Progressive web apps"}},
+                        ],
+                    }
+                ],
+            },
+        )
     files = {}
     for path in sorted(registry.rglob("*.json")):
         files[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -117,6 +140,30 @@ def test_local_install_query_and_pin(tmp_path):
     lock = compliance_registry.pin(cache, tmp_path / "project", ["PH"], ["APPLE"])
     assert Path(lock["lockfile"]).is_file()
     assert lock["release_tag"] == "v1.0.0"
+
+
+def test_catalog_reads_reference_data_from_verified_active_release(tmp_path):
+    cache = tmp_path / "cache"
+    _install(_bundle(tmp_path, include_catalog=True), cache, expected_tag="v1.0.0")
+    result = compliance_registry.catalog(cache, matrix_id="web_frontends", option_id="react")
+    assert result["catalog_availability"] == "AVAILABLE_DRAFT_REFERENCE"
+    assert result["catalog_authority"] == "REFERENCE_ONLY"
+    assert result["evidence_scope"] == "NOT_A_COMPLIANCE_RECEIPT"
+    assert result["release_tag"] == "v1.0.0"
+    assert [row["row_id"] for row in result["matrices"][0]["rows"]] == ["react"]
+
+
+def test_catalog_reports_when_active_release_does_not_include_it(tmp_path):
+    cache = tmp_path / "cache"
+    _install(_bundle(tmp_path), cache, expected_tag="v1.0.0")
+    result = compliance_registry.catalog(cache)
+    assert result["catalog_availability"] == "NOT_IN_ACTIVE_RELEASE"
+    assert result["release_tag"] == "v1.0.0"
+
+
+def test_catalog_option_filter_requires_matrix(tmp_path):
+    with pytest.raises(compliance_registry.RegistryError, match="requires --matrix"):
+        compliance_registry.catalog(tmp_path / "cache", option_id="react")
 
 
 def test_local_install_requires_manifest_trust_anchor(tmp_path):

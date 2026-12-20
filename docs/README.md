@@ -92,7 +92,9 @@ Existing governance/runtime surfaces remain subordinate and active:
 - [Governed Autonomy Modes](governance/GOVERNED_AUTONOMY_MODES.md): who may advance already-satisfied governance transitions.
 - [Governed Autonomous Execution Protocol](governance/GOVERNED_AUTONOMOUS_EXECUTION_PROTOCOL.md): bounded autonomous development execution.
 - [Autonomous Merge Readiness Protocol](governance/AUTONOMOUS_MERGE_READINESS_PROTOCOL.md): exact-head merge-readiness rules.
-- [Compliance Registry Integration](governance/COMPLIANCE_REGISTRY_INTEGRATION.md): registry boundary and evidence flow.
+- [Compliance Registry Integration](governance/COMPLIANCE_REGISTRY_INTEGRATION.md): verified release boundary, evidence flow, and reference-only technology catalog integration.
+- [Supplemental UI/UX Registry Integration](project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md): pinned optional reference access and Cloak routing.
+- [Steward Product Intent and Capacity Envelope Guide](../skills/the-steward/PRODUCT_INTENT_AND_CAPACITY_ENVELOPE_GUIDE.md): requirements-led product assessment, capacity evidence, and advisory technology shortlist ownership.
 - [Authority and Capability Runtime Architecture](project/AUTHORITY_CAPABILITY_RUNTIME_ARCHITECTURE.md): trusted runtime authority and capability design record.
 
 Development Lifecycle V2 does not replace the runtime lifecycle controller, governance kernel, Arbiter, authority envelope, autonomy evaluator, or merge-readiness engine. Admission, implementation, validation, qualification, promotion, merge readiness, merge authority, and release/activation remain distinct.

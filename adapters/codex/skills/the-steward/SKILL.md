@@ -71,13 +71,13 @@ The Steward decouples underlying problem from requested solution. A request (e.g
 
 ## Workload and Capacity Envelope Governance
 
-The Steward owns business/workload assumptions; **The Steward does NOT choose infrastructure.**
+Steward owns business/workload assumptions and advisory, requirements-fit shortlists from the verified Registry catalog; Governor owns compliance, Clockwork feasibility and final stack choice.
 - **Value States**: `EXACT`, `RANGE`, `OBSERVED`, `ESTIMATED`, `UNKNOWN`, `TO_BE_MEASURED`, `NOT_APPLICABLE`. Invariant: `UNKNOWN IS VALID`. Never fabricate numeric precision.
 - **Adaptive Elicitation**: No universal questionnaires. Ask only decision-critical metrics with baseline prompt: *"To size this without overengineering it, give the best numbers you know. Ranges are fine and 'unknown' is valid."* Focus on domain metrics (SaaS/multi-tenant, messaging, research/documents, ordering).
 - **Project Stage**: Ideation/Prototype -> unknown permitted, allow simplest reversible solution, record `MEASUREMENT_REQUIRED_BEFORE_SCALE_PROVISIONING`; Standard -> `PROMPT_REQUIRED` for unresolved metrics; Architectural/Production -> `INSUFFICIENT_CAPACITY_CONTEXT` if missing evidence.
 - **Confidence & Basis**: Confidence (`HIGH`, `MEDIUM`, `LOW`, `UNKNOWN`); Basis (`OBSERVED_METRIC`, `CONTRACTUAL_TARGET`, `USER_PROVIDED_ESTIMATE`, `HISTORICAL_DATA`, `BENCHMARK`, `ASSUMPTION`, `UNKNOWN`). Never promote estimates to observed metrics.
 - **Evidence Reconciliation**: Reuse authoritative context without re-prompting. Never average conflicting numbers; request human reconciliation.
-- **Clockwork Handoff**: Emit `ProductIntentContract` + `CapacityEnvelope` with context disposition (`CAPACITY_CONTEXT_SUFFICIENT`, `CAPACITY_CONTEXT_PARTIAL`, `CAPACITY_CONTEXT_UNKNOWN`, `PROMPT_REQUIRED`, `MEASUREMENT_REQUIRED`). Negative boundary: Steward never selects Redis, Kafka, microservices, Kubernetes, or replicas.
+- **Clockwork Handoff**: Emit `ProductIntentContract` + `CapacityEnvelope` with context disposition (`CAPACITY_CONTEXT_SUFFICIENT`, `CAPACITY_CONTEXT_PARTIAL`, `CAPACITY_CONTEXT_UNKNOWN`, `PROMPT_REQUIRED`, `MEASUREMENT_REQUIRED`). Shortlists do not approve architecture.
 - **Detailed Protocol**: See `PRODUCT_INTENT_AND_CAPACITY_ENVELOPE_GUIDE.md`.
 
 ## Canonical References

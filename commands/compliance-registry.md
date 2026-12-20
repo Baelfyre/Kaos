@@ -12,9 +12,10 @@ Supported actions:
 - `sync`: fetch the latest non-draft, non-prerelease, **immutable** trusted release from `Baelfyre/Orchestra-Compliance-Registry`, verify it as a candidate, enforce anti-rollback, then atomically activate it
 - `install`: verify and activate a local registry ZIP for air-gapped or pre-downloaded use; this requires an out-of-band `--expected-manifest-sha256` trust anchor from separately verified release evidence
 - `query`: read source and obligation records from the verified active local cache
+- `catalog`: read the reference-only technology stack catalog from the verified active release (`--matrix`, `--option-id`, and `--search` filters); report `NOT_IN_ACTIVE_RELEASE` when it is absent
 - `pin`: write `.orchestra/compliance.lock.json` for exact project registry identity and selected jurisdictions/providers
 - `update-check`: perform a lightweight network check for a newer immutable trusted release
 
 A self-consistent ZIP is not trusted merely because its internal hashes match. Network sync derives provenance from the canonical repository's immutable GitHub Release boundary. Local installation derives provenance from the separately obtained expected release-manifest SHA-256 and then verifies every listed file, rejects unlisted files, and checks the release identity before activation.
 
-Normal Governor and Steward review should query the verified local cache rather than repeatedly reading the remote repository. Registry content is knowledge and evidence, not execution authority, legal advice, release authority, or policy activation.
+Normal Governor and Steward review should query the verified local cache rather than repeatedly reading the remote repository. Registry content is knowledge and evidence, not execution authority, legal advice, release authority, or policy activation. The technology stack catalog is an advisory engineering reference, never a compliance obligation, compliance receipt, or architecture approval.

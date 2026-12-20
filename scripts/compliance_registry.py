@@ -472,6 +472,115 @@ def query(
     }
 
 
+def catalog(
+    cache_root: Path,
+    *,
+    matrix_id: str | None = None,
+    option_id: str | None = None,
+    search: str | None = None,
+) -> dict[str, Any]:
+    if option_id and not matrix_id:
+        raise RegistryError("--option-id requires --matrix")
+
+    bundle = _active_bundle(cache_root)
+    relative = "registry/technology-stack-catalog.json"
+    if relative not in bundle.manifest["files"]:
+        return {
+            "registry_version": bundle.manifest["registry_version"],
+            "release_sequence": bundle.manifest["release_sequence"],
+            "release_tag": bundle.manifest["release_tag"],
+            "catalog_availability": "NOT_IN_ACTIVE_RELEASE",
+            "catalog_authority": "REFERENCE_ONLY",
+        }
+
+    data = _json_load(_safe_child(bundle.root, relative))
+    if data.get("schema_version") != "kaos.technology-stack-catalog.v1":
+        raise RegistryError("unsupported technology stack catalog schema_version")
+    if data.get("catalog_id") != "kaos.technology-stack-catalog":
+        raise RegistryError("technology stack catalog catalog_id mismatch")
+    if data.get("authority") != "REFERENCE_ONLY":
+        raise RegistryError("technology stack catalog must remain REFERENCE_ONLY")
+    if data.get("status") not in {"DRAFT", "ADOPTED"}:
+        raise RegistryError("technology stack catalog status is invalid")
+    if not isinstance(data.get("catalog_version"), str) or not data["catalog_version"]:
+        raise RegistryError("technology stack catalog version is missing")
+    source_matrices = data.get("matrices")
+    if not isinstance(source_matrices, list):
+        raise RegistryError("technology stack catalog matrices are malformed")
+
+    matrix_ids: set[str] = set()
+    selected_matrix_found = False
+    selected_option_found = False
+    matrices: list[dict[str, Any]] = []
+    needle = (search or "").casefold()
+    for item in source_matrices:
+        if not isinstance(item, dict):
+            raise RegistryError("technology stack catalog matrix is malformed")
+        current_id = item.get("matrix_id")
+        title = item.get("title")
+        columns = item.get("columns")
+        rows = item.get("rows")
+        if not isinstance(current_id, str) or not current_id or current_id in matrix_ids:
+            raise RegistryError("technology stack catalog matrix IDs are invalid or duplicated")
+        matrix_ids.add(current_id)
+        if not isinstance(title, str) or not isinstance(columns, list) or not all(isinstance(value, str) for value in columns):
+            raise RegistryError(f"technology stack catalog matrix metadata is malformed: {current_id}")
+        if not isinstance(rows, list):
+            raise RegistryError(f"technology stack catalog matrix rows are malformed: {current_id}")
+        if current_id == matrix_id:
+            selected_matrix_found = True
+
+        row_ids: set[str] = set()
+        selected_rows: list[dict[str, Any]] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                raise RegistryError(f"technology stack catalog row is malformed: {current_id}")
+            row_id = row.get("row_id")
+            values = row.get("values")
+            if not isinstance(row_id, str) or not row_id or row_id in row_ids:
+                raise RegistryError(f"technology stack catalog row IDs are invalid or duplicated: {current_id}")
+            row_ids.add(row_id)
+            if not isinstance(values, dict) or set(values) != set(columns):
+                raise RegistryError(f"technology stack catalog row columns do not match: {current_id}/{row_id}")
+            if current_id == matrix_id and row_id == option_id:
+                selected_option_found = True
+            if current_id != matrix_id and matrix_id:
+                continue
+            if option_id and row_id != option_id:
+                continue
+            searchable = " ".join([title, row_id, *(str(value) for value in values.values())]).casefold()
+            if needle and needle not in searchable:
+                continue
+            selected_rows.append(row)
+
+        if matrix_id is None and not needle:
+            matrices.append({
+                "matrix_id": current_id,
+                "title": title,
+                "columns": columns,
+                "row_count": len(rows),
+            })
+        elif matrix_id or selected_rows:
+            matrices.append({**item, "rows": selected_rows})
+
+    if matrix_id and not selected_matrix_found:
+        raise RegistryError(f"unknown catalog matrix ID: {matrix_id}")
+    if option_id and not selected_option_found:
+        raise RegistryError(f"unknown catalog option ID: {option_id}")
+
+    return {
+        "registry_version": bundle.manifest["registry_version"],
+        "release_sequence": bundle.manifest["release_sequence"],
+        "release_tag": bundle.manifest["release_tag"],
+        "catalog_availability": "AVAILABLE_DRAFT_REFERENCE" if data["status"] == "DRAFT" else "AVAILABLE_REFERENCE",
+        "catalog_id": data["catalog_id"],
+        "catalog_version": data["catalog_version"],
+        "catalog_status": data["status"],
+        "catalog_authority": "REFERENCE_ONLY",
+        "evidence_scope": "NOT_A_COMPLIANCE_RECEIPT",
+        "matrices": matrices,
+    }
+
 def pin(cache_root: Path, project_root: Path, jurisdictions: list[str], providers: list[str]) -> dict[str, Any]:
     bundle = _active_bundle(cache_root)
     jurisdiction_store = _json_load(bundle.root / "registry" / "jurisdictions.json").get("jurisdictions", [])
@@ -537,6 +646,10 @@ def build_parser() -> argparse.ArgumentParser:
     query_parser.add_argument("--domain")
     query_parser.add_argument("--source-id")
     query_parser.add_argument("--obligation-id")
+    catalog_parser = sub.add_parser("catalog", help="read the advisory technology stack catalog from the verified local release")
+    catalog_parser.add_argument("--matrix")
+    catalog_parser.add_argument("--option-id")
+    catalog_parser.add_argument("--search")
     pin_parser = sub.add_parser("pin")
     pin_parser.add_argument("--project-root", default=".")
     pin_parser.add_argument("--jurisdiction", action="append", default=[])
@@ -573,6 +686,8 @@ def main(argv: list[str] | None = None) -> int:
             ))
         elif args.command == "query":
             _emit(query(cache_root, jurisdiction=args.jurisdiction, provider=args.provider, domain=args.domain, source_id=args.source_id, obligation_id=args.obligation_id))
+        elif args.command == "catalog":
+            _emit(catalog(cache_root, matrix_id=args.matrix, option_id=args.option_id, search=args.search))
         elif args.command == "pin":
             _emit(pin(cache_root, Path(args.project_root), args.jurisdiction, args.provider))
         elif args.command == "update-check":

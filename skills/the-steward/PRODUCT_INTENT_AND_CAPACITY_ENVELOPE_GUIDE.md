@@ -35,9 +35,14 @@ The Steward calibrates evaluation depth to the change materiality:
 
 ### The Steward Boundary vs. Architecture
 
-- **The Steward owns**: Business objectives, workload figures, tenant projections, operational constraints, acceptance criteria.
-- **Clockwork owns**: Architectural layering, component boundaries, complexity budgets, scale postures (`SCALE_READY` vs `SCALE_PROVISIONED`).
-- **The Steward DOES NOT decide**: Whether to introduce Redis, Kafka, RabbitMQ, microservices, database replicas, or Kubernetes clusters.
+- **The Steward owns**: Business objectives, workload figures, tenant projections, operational constraints, acceptance criteria, and a reasoned requirements-fit technology shortlist based on documented project requirements.
+- **Clockwork owns**: Technical feasibility, architectural layering, component boundaries, complexity budgets, the final selected stack, and scale postures (`SCALE_READY` vs `SCALE_PROVISIONED`).
+- **The Governor owns**: Applicability and interpretation of legal, regulatory, privacy, licensing, IP, and provider-policy obligations. The Governor may provide constraints that shape technical options but does not own product-fit stack selection.
+- **The Steward does not**: Approve architecture, make the final stack decision, or provision infrastructure.
+
+### Requirements-Fit Technology Shortlist
+
+For a material technology choice, The Steward may consult the verified Registry catalog and compare relevant options against documented project requirements. Use `/compliance-registry catalog` or the equivalent `scripts/compliance_registry.py catalog` action; it reads only the verified active cache. Apply must-have constraints first; rate relevant dimensions with evidence and tradeoffs; keep uncertainty explicit; and return a shortlist rather than architecture approval. Record complexity, dependency burden, cost drivers, interoperability, security/privacy, accessibility, maintenance/support, and scale implications when applicable. Verify current vendor terms and lifecycle details against primary sources. If the catalog is absent from the active verified release, state that it is unavailable; do not trust editable Registry `main` as a substitute. Clockwork owns feasibility and final selection, while the Governor assesses compliance obligations and constraints.
 
 ### First-Class State Invariant: "UNKNOWN IS VALID"
 
