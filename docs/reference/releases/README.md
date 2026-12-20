@@ -1,7 +1,11 @@
 # Releases
 
-The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.1](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.1). The [v1.12.3 maintenance source candidate](../../releases/v1.12.3-maintenance-release-candidate.md) is not yet tagged or published (v1.12.2 skipped by owner choice).
+The latest published GitHub source/plugin release is [Kontrolled Kaos v1.13.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.13.0) (immutable release ID `489887567`, exact commit `6708b67be5d4170af535c4c2ab1a5c5421306eab`). The v1.12.3 maintenance candidate was superseded and remains unpublished.
 
+- [v1.13.0 published release record](../../releases/v1.13.0-technology-stack-catalog-release-candidate.md): Registry catalog access, pinned UI/UX references, and qualification evidence
+- [v1.13.0 GitHub Release](https://github.com/Baelfyre/Kaos/releases/tag/v1.13.0): immutable publication record
+- [v1.12.4 published release record](../../releases/v1.12.4-adaptive-specialist-routing-release-candidate.md)
+- [v1.12.4 GitHub Release](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.4)
 - [v1.12.0 published overview](v1.12.0.md): changes, maturity boundaries, and detailed references
 - [v1.12.0 GitHub Release](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0): official publication record
 - [v1.12.0 preparation record](../../releases/v1.12.0-release-candidate.md) and [release-readiness evidence](../../validation/V1_12_0_RELEASE_READINESS_EVIDENCE.md): historical review-time records, not present publication status
