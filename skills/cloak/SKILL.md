@@ -75,10 +75,6 @@ Required behavior:
 - For GitHub, review docs, screenshots, stories, examples, issue or PR context, and design-system references when they are provided.
 - If an artifact is referenced but not supplied, state `NEEDS EVIDENCE` and limit conclusions to the material actually reviewed.
 
-## Supplemental UI/UX Reference Access
-
-For a material UI/UX review or design strategy that benefits from established patterns, Cloak may consult the [pinned Supplemental UI/UX Registry](../docs/project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md). Read its routing map first and retrieve only relevant references. Keep user requirements, existing design direction, accessibility, and responsive behavior primary. Treat the shelf as optional guidance, not a new design-control layer. Preserve provenance and partial or teaser status; verify source claims directly when current or normative accuracy matters. If the pinned snapshot is unavailable or a digest mismatches, report `NEEDS EVIDENCE` and do not silently switch to the live branch.
-
 ## Operating principles
 
 - Prefer the smallest practical design correction that improves the user's task.
