@@ -8,7 +8,7 @@ The public registry is readable by anyone. Canonical mutation authority is a sep
 
 A trusted network distribution must come from a non-draft, non-prerelease, immutable GitHub Release in the canonical registry repository. An air-gapped or pre-downloaded ZIP must be bound to a separately verified release-manifest SHA-256 supplied out of band. Internal hashes prove content integrity; the immutable canonical release or external manifest digest supplies provenance.
 
-The current trusted distribution is `registry-v0.4.0`, published as an immutable, non-draft, non-prerelease release. It predates the technology stack catalog and does not contain that file. Canonical Registry `main` remains editable source state and may remain `DRAFT`; that source-state classification is distinct from the trust state of an immutable published distribution.
+The current trusted distribution is `registry-v0.5.0`, published as an immutable, non-draft, non-prerelease release. It includes the reference-only technology stack catalog. Its source commit is `cb0e060255bcc8da1e02540ca771a99b660c1c10`, release manifest SHA-256 is `2fe5a5e7733e33706a68b467629d971c4502463e949a563f2d473a43d96319b2`, and bundle SHA-256 is `9e451a6177d6b59f7d16e599b361a8c5d319ab7d2c92e2c7408109a6e46047dd`. Canonical Registry `main` remains editable source state and may remain `DRAFT`; that source-state classification is distinct from the trust state of an immutable published distribution.
 
 ## Machine-first integration after control-plane re-foundation
 
@@ -77,7 +77,7 @@ Record these identities whenever a compliance decision relies on registry knowle
 
 ## Technology stack reference boundary
 
-The `catalog` action reads `registry/technology-stack-catalog.json` only from the verified active local release. It does not read editable Registry `main` or a pull request. The current trusted `registry-v0.4.0` lacks the catalog, so Kaos returns `NOT_IN_ACTIVE_RELEASE` until a later trusted release includes it.
+The `catalog` action reads `registry/technology-stack-catalog.json` only from the verified active local release. It does not read editable Registry `main` or a pull request. Trusted Registry `v0.5.0` includes 12 matrices and 81 catalog rows; Kaos reports the catalog as `AVAILABLE_DRAFT_REFERENCE`. If an active trusted bundle lacks the file, Kaos returns `NOT_IN_ACTIVE_RELEASE`.
 
 The catalog is a reference-only engineering aid, not a compliance source, obligation, receipt, legal interpretation, or architecture approval. It can help The Steward produce a requirements-fit shortlist with tradeoffs and unresolved facts. The Governor continues to assess applicable legal, regulatory, privacy, licensing, IP, and provider-policy constraints. Clockwork evaluates technical feasibility and owns architecture and final stack selection. No aggregate score or catalog entry creates a gate or authorization.
 
@@ -109,4 +109,4 @@ Conductor routes the applicable governance owners. It does not interpret complia
 
 ## Compatibility boundary
 
-Registry v0.4.0 and Orchestra's current Registry client remain compatible through release schema version 1. Future Registry or Orchestra protocol revisions should negotiate explicit protocol/capability compatibility rather than infer compatibility from Orchestra SemVer alone.
+Registry v0.5.0 and Kaos's current Registry client remain compatible through release schema version 1. Future Registry or Orchestra protocol revisions should negotiate explicit protocol/capability compatibility rather than infer compatibility from Orchestra SemVer alone.

@@ -11,14 +11,18 @@
     "full_name": "Baelfyre/Kaos",
     "url": "https://github.com/Baelfyre/Kaos",
     "license": "MIT",
-    "package_version": "1.12.4",
+    "package_version": "1.13.0",
     "package_version_source": "plugin.json#/version",
     "current_public_release": "v1.12.4",
     "current_public_release_commit": "489ff8a178c0248b398fb5bcba00c4efd1cf4cae",
     "current_public_release_state_scope": "LIVE_VERIFIED_PUBLICATION",
-    "main_contains_post_release_work": false,
-    "next_release_plan": null,
-    "next_release_plan_status": "NO_NEXT_RELEASE_PLAN_RECORDED",
+    "main_contains_post_release_work": true,
+    "next_release_plan": {
+      "version": "v1.13.0",
+      "status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+      "scope": "Reference-only technology stack catalog consumption from trusted Registry v0.5.0; package version alignment and release documentation."
+    },
+    "next_release_plan_status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
     "release_candidate": {
       "version": "1.11.0",
       "status": "PUBLISHED_VERIFIED",
@@ -99,7 +103,10 @@
       "default_route_only_entrypoint": "scripts/mcp_server.py",
       "opt_in_entrypoint": "scripts/mcp_server_host_native.py",
       "allowlist": [
-        {"specialist": "scribe", "command": "review-docs"}
+        {
+          "specialist": "scribe",
+          "command": "review-docs"
+        }
       ],
       "recovery_qualification_settings": {
         "model": "gpt-6-luna",
@@ -111,7 +118,9 @@
       },
       "read_scope_decision": {
         "installed_cli": "0.172.0",
-        "read_only_supported_fields": ["networkAccess"],
+        "read_only_supported_fields": [
+          "networkAccess"
+        ],
         "restricted_read_roots": "UNSUPPORTED",
         "host_native_start": "BLOCKED_BEFORE_TRANSPORT_OR_APP_SERVER"
       },
@@ -1758,10 +1767,17 @@
       "authority_note": "OR-GOV-1 establishes contract and schema foundations only. It does not implement adaptive specialist behavior, grant architecture authority, start AR-3, or authorize release."
     },
     "technology_stack_fit_catalog": {
-      "status": "REFERENCE_ONLY_CATALOG_PROPOSED_PENDING_TRUSTED_REGISTRY_RELEASE",
+      "status": "REFERENCE_ONLY_CATALOG_AVAILABLE_IN_TRUSTED_RELEASE",
       "purpose": "Provide a versioned, requirements-led comparison of programming languages, frontend/backend stacks, application types, APIs, providers, and databases without turning recommendations into compliance obligations or architecture authority.",
-      "machine_sources": ["scripts/compliance_registry.py", "tests/runtime/test_compliance_registry.py"],
-      "human_sources": ["skills/the-steward/SKILL.md", "skills/the-steward/PRODUCT_INTENT_AND_CAPACITY_ENVELOPE_GUIDE.md", "docs/governance/COMPLIANCE_REGISTRY_INTEGRATION.md"],
+      "machine_sources": [
+        "scripts/compliance_registry.py",
+        "tests/runtime/test_compliance_registry.py"
+      ],
+      "human_sources": [
+        "skills/the-steward/SKILL.md",
+        "skills/the-steward/PRODUCT_INTENT_AND_CAPACITY_ENVELOPE_GUIDE.md",
+        "docs/governance/COMPLIANCE_REGISTRY_INTEGRATION.md"
+      ],
       "registry_source": {
         "repository": "Baelfyre/Kaos-Compliance-Registry",
         "source_branch": "JEO/tech-stack-catalog-20261220",
@@ -1777,21 +1793,40 @@
         "governor": "applicable compliance obligations and constraints",
         "clockwork": "technical feasibility, architecture, and final stack selection"
       },
-      "authority_note": "Reference-only guidance is not a compliance obligation, compliance receipt, legal interpretation, architecture approval, or execution authority. A catalog shortlist never selects or provisions the final stack."
+      "authority_note": "Reference-only guidance is not a compliance obligation, compliance receipt, legal interpretation, architecture approval, or execution authority. A catalog shortlist never selects or provisions the final stack.",
+      "trusted_registry_release": {
+        "repository": "Baelfyre/Kaos-Compliance-Registry",
+        "release_tag": "registry-v0.5.0",
+        "release_id": 489872219,
+        "release_source_sha": "cb0e060255bcc8da1e02540ca771a99b660c1c10",
+        "release_manifest_sha256": "2fe5a5e7733e33706a68b467629d971c4502463e949a563f2d473a43d96319b2",
+        "bundle_sha256": "9e451a6177d6b59f7d16e599b361a8c5d319ab7d2c92e2c7408109a6e46047dd",
+        "publication_state": "PUBLISHED_IMMUTABLE_VERIFIED",
+        "published_at": "2026-12-20T09:24:54Z"
+      }
     },
     "supplemental_uiux_reference_registry": {
       "status": "DRAFT_REFERENCE_SNAPSHOT_PINNED",
       "purpose": "Give Cloak optional read-only access to category-routed UI/UX, motion, visual composition, and accessibility references without changing project design direction or adding runtime dependencies.",
       "command": "uiux-reference",
-      "machine_sources": ["machine/routing/routes.v1.json", "commands/uiux-reference.md"],
-      "human_sources": ["skills/cloak/SKILL.md", "docs/project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md"],
+      "machine_sources": [
+        "machine/routing/routes.v1.json",
+        "commands/uiux-reference.md"
+      ],
+      "human_sources": [
+        "skills/cloak/SKILL.md",
+        "docs/project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md"
+      ],
       "repository": "Baelfyre/Kaos-Supplemental-UI-UX-Registry",
       "registry_version": "0.1.0",
       "registry_id": "kaos.supplemental-uiux-reference-registry",
       "source_commit": "870ed16f48fda416a370db24dbe059b011cf291d",
       "manifest_sha256": "7ca7377e8b0a122fb6a0ca15b2132c8b31c0d213ab200e56b9a325be5750925f",
       "reference_count": 19,
-      "route": {"specialist": "cloak", "route_id": "ui-ux-reference"},
+      "route": {
+        "specialist": "cloak",
+        "route_id": "ui-ux-reference"
+      },
       "authority_note": "The pinned source is editable Registry content in DRAFT state, not an immutable trusted release. References are advisory; no floating-branch fallback, compliance obligation, design gate, or dependency adoption is implied."
     },
     "specialist_governance_refinement_or_gov_2": {
@@ -3287,16 +3322,16 @@
     "state_scope": "LIVE_VERIFIED_PUBLICATION",
     "release_evidence": "GITHUB_RELEASE_ID_489263616",
     "publication_closeout": "GITHUB_RELEASE_ID_489263616_PLUS_TAG_READBACK",
-    "post_release_main_contains_significant_changes": false,
-    "provisional_next_release": null,
-    "provisional_next_release_status": "NO_PROVISIONAL_NEXT_RELEASE_RECORDED",
+    "post_release_main_contains_significant_changes": true,
+    "provisional_next_release": "v1.13.0",
+    "provisional_next_release_status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
     "release_tracking_issue": 991,
     "release_tracking_issue_state": "CLOSED_COMPLETED",
-    "publication_authorized": false,
-    "publication_target": "PUBLISHED_V1_12_4_EXACT_IDENTITY_VERIFIED",
-    "release_candidate": "docs/releases/v1.12.4-adaptive-specialist-routing-release-candidate.md",
-    "release_candidate_status": "PUBLISHED_VERIFIED",
-    "release_candidate_source_baseline": "b7bd5d24a05c0f4e38e12734ed56bbaba6cff588",
+    "publication_authorized": true,
+    "publication_target": "PUBLISHED_V1_13_0_EXACT_IDENTITY_VERIFIED",
+    "release_candidate": "docs/releases/v1.13.0-technology-stack-catalog-release-candidate.md",
+    "release_candidate_status": "SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+    "release_candidate_source_baseline": "1e6e2ce0b9f939000c01472d748dbf5702ad8995",
     "published_tag": "v1.12.4",
     "published_release_id": "489263616",
     "release_candidate_support_link": "https://buymeacoffee.com/baelfyre",
@@ -3315,7 +3350,8 @@
     "murmurs_measurement_issue": 316,
     "murmurs_measurement_issue_state": "CLOSED_TERMINAL_BENEFIT_NOT_ESTABLISHED",
     "adaptive_governed_orchestration_issue": 340,
-    "adaptive_governed_orchestration_state": "A5_CLOSED_AT_SHADOW_MATURITY_EXECUTION_PROMOTION_DEFERRED_BENEFIT_NOT_ESTABLISHED"
+    "adaptive_governed_orchestration_state": "A5_CLOSED_AT_SHADOW_MATURITY_EXECUTION_PROMOTION_DEFERRED_BENEFIT_NOT_ESTABLISHED",
+    "release_candidate_v1_13_0": "docs/releases/v1.13.0-technology-stack-catalog-release-candidate.md"
   },
   "documentation": {
     "documentation_map": "docs/README.md",

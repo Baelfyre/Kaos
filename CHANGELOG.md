@@ -1,10 +1,19 @@
-## Unreleased: Kontrolled Kaos v1.12.4 adaptive specialist routing (December 19, 2026)
+## Unreleased: Kontrolled Kaos v1.13.0 catalog and UI/UX reference access (December 20, 2026)
+
+- Add read-only catalog access through Kaos, sourcing only the verified active Registry bundle. Missing catalogs remain `NOT_IN_ACTIVE_RELEASE`; the published Registry v0.5.0 catalog is returned as `AVAILABLE_DRAFT_REFERENCE`.
+- Record trusted Registry v0.5.0 source commit `cb0e060255bcc8da1e02540ca771a99b660c1c10`, manifest SHA-256 `2fe5a5e7733e33706a68b467629d971c4502463e949a563f2d473a43d96319b2`, and bundle SHA-256 `9e451a6177d6b59f7d16e599b361a8c5d319ab7d2c92e2c7408109a6e46047dd`. The catalog remains reference-only and grants no compliance, architecture, or execution authority.
+- Add Cloak's optional `/uiux-reference` command, pinned to the 19-reference draft snapshot at commit `870ed16f48fda416a370db24dbe059b011cf291d` with manifest SHA-256 `7ca7377e8b0a122fb6a0ca15b2132c8b31c0d213ab200e56b9a325be5750925f`; the snapshot remains advisory and does not follow a floating branch.
+- Align package manifests, the JetBrains plugin descriptor, the host-update contract, and the version-surface regression test to candidate package version `1.13.0`. Exact-head Kaos validation and publication remain pending.
+
+## Kontrolled Kaos v1.12.4 adaptive specialist routing (published December 19, 2026)
 
 - Fix Conductor planning so the OEE default of one parallel specialist acts as a fallback, not a hard ceiling when a selected Saver, Standard, or Extreme swarm mode has a separate run concurrency cap.
 - Size each parallel group from the cap, independent work units, and distinct eligible specialist roles; preserve all required specialist roles and keep progression-mode concurrency separate.
 - Keep provider dispatch pacing and automatic 429 backpressure outside this planner change; live provider capacity remains unqualified.
-- Reconcile the README.json release index to published v1.12.3 and the unpublished v1.12.4 candidate.
+- Reconcile the README.json release index to the published immutable v1.12.4 release.
 - Align the Antigravity plugin manifest with v1.12.4 and include it in the host package version-surface consistency check.
+- Publish immutable GitHub release `v1.12.4` (release ID `489263616`) at commit `489ff8a178c0248b398fb5bcba00c4efd1cf4cae`.
+
 
 ## Unreleased: Specialist routing alignment and Codex native route-plan bridge (December 7, 2026)
 
