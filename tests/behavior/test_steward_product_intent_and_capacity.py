@@ -447,9 +447,9 @@ def test_negative_steward_does_not_invent_numbers_or_approve_architecture():
         assert executed is False, f"The Steward must not perform: {action}"
 
     steward_skill = (ROOT / "skills" / "the-steward" / "SKILL.md").read_text(encoding="utf-8")
-    assert "requirements-fit technology assessment" in steward_skill
-    assert "Clockwork owns technical feasibility, architecture, final stack selection" in steward_skill
-    assert "The Steward does not approve architecture" in steward_skill
+    assert "requirements-fit shortlists from the verified Registry catalog" in steward_skill
+    assert "Clockwork feasibility and final stack choice" in steward_skill
+    assert "Shortlists do not approve architecture" in steward_skill
     assert "Produces decisions and constraints, never code" in steward_skill
 
 
