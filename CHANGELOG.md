@@ -3,7 +3,7 @@
 - Add read-only catalog access through Kaos, sourcing only the verified active Registry bundle. Missing catalogs remain `NOT_IN_ACTIVE_RELEASE`; the published Registry v0.5.0 catalog is returned as `AVAILABLE_DRAFT_REFERENCE`.
 - Record trusted Registry v0.5.0 source commit `cb0e060255bcc8da1e02540ca771a99b660c1c10`, manifest SHA-256 `2fe5a5e7733e33706a68b467629d971c4502463e949a563f2d473a43d96319b2`, and bundle SHA-256 `9e451a6177d6b59f7d16e599b361a8c5d319ab7d2c92e2c7408109a6e46047dd`. The catalog remains reference-only and grants no compliance, architecture, or execution authority.
 - Add Cloak's optional `/uiux-reference` command, pinned to the 19-reference draft snapshot at commit `870ed16f48fda416a370db24dbe059b011cf291d` with manifest SHA-256 `7ca7377e8b0a122fb6a0ca15b2132c8b31c0d213ab200e56b9a325be5750925f`; the snapshot remains advisory and does not follow a floating branch.
-- Align package manifests, the JetBrains plugin descriptor, the host-update contract, and the version-surface regression test to candidate package version `1.13.0`. Exact-head Kaos validation and publication remain pending.
+- Align package manifests, the JetBrains plugin descriptor, the host-update contract, and the version-surface regression test to candidate package version `1.13.0`; keep the update-status fixture's simulated latest version above the candidate. Exact-head Kaos validation and publication remain pending.
 
 ## Kontrolled Kaos v1.12.4 adaptive specialist routing (published December 19, 2026)
 
