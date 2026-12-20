@@ -3072,7 +3072,7 @@
     "adaptive_assurance_aq14_documentation": "docs/architecture/ADAPTIVE_ASSURANCE_AQ14.md"
   },
   "specialists": {
-    "count": 14,
+    "count": 15,
     "registry_source": "machine/specialists/registry.v1.json",
     "human_index": "SKILL_INDEX.md",
     "routing_reference": "ROUTING_MAP.md",

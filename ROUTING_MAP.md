@@ -31,7 +31,6 @@ After Conductor classification, do not load it for a clear single-owner fast rou
 | Legal, regulatory, privacy-obligation, IP, licensing governance | `the-governor` | Governance compliance owner is clear |
 | Continuity, handoff, merge readiness, branch drift, source-of-truth conflict | `arbiter` | Continuation state is uncertain |
 | Architecture, layering, service boundaries, complexity decisions, scale posture, refactor structure | `clockwork` | Technical architecture owner is clear |
-| Cross-specialist 3D asset workflow | `conductor` -> consult the `3d-asset-engineering` workflow reference; route to existing owners only when their decisions or evidence are implicated | Modeling, interchange, rendering, or interactive asset work crosses more than one existing domain; the reference adds no specialist authority |
 | Technical security, authorization, secrets, privacy-control design | `cipher` | Technical security owner is clear |
 | Database, schema, migration, ORM, persistence semantics | `chronicler` | Persistence owner is clear |
 | Migration risk contract, production compatibility, locking, backfill, index and constraint migration semantics | `chronicler` | Migration planning or migration-risk assessment is requested; execution remains with `ponytail` |

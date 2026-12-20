@@ -25,6 +25,7 @@ EXPECTED_SPECIALISTS = frozenset(
         "scribe",
         "clockwork",
         "ponytail",
+        "3d-asset-engineering",
     }
 )
 REQUIRED_COMPOSITION_INVARIANT_IDS = tuple(f"AWF-I{index:02d}" for index in range(1, 27))
@@ -258,7 +259,7 @@ def parse_authority_view(data: Mapping[str, Any]) -> dict[str, SpecialistAuthori
     if len(slugs) != len(set(slugs)):
         raise ValueError("authority view contains duplicate specialist slugs")
     if set(slugs) != EXPECTED_SPECIALISTS:
-        raise ValueError("authority view specialist set must equal the canonical 14 specialists")
+        raise ValueError("authority view specialist set must equal the canonical specialist inventory")
     by_slug = {item.slug: item for item in specialists}
     if {slug for slug, item in by_slug.items() if item.can_dispatch} != {"conductor"}:
         raise ValueError("Conductor must be the only dispatch authority")

@@ -303,7 +303,7 @@ def test_authority_view_rejects_non_mapping_duplicates_wrong_set_and_authority_d
 
     data = deepcopy(base)
     data["specialists"] = data["specialists"][:-1]
-    with pytest.raises(ValueError, match="canonical 14"):
+    with pytest.raises(ValueError, match="canonical specialist inventory"):
         parse_authority_view(data)
 
     checks = [

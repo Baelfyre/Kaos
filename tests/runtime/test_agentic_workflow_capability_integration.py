@@ -212,7 +212,7 @@ def test_full_specialist_plan_sizes_parallel_group_from_need_and_cap(
     expected_roles = {
         item["slug"]
         for item in contracts["authority_view"]["specialists"]
-        if item["slug"] != "conductor"
+        if item["slug"] != "conductor" and item["authority_class"] != "REFERENCE_GUIDANCE"
     }
     assert set(profile["required_specialists"]) == expected_roles
     assert profile["max_parallel_specialists"] == 4

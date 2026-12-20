@@ -374,6 +374,28 @@
       "can_coordinate": false,
       "can_implement": true,
       "can_execute_protected_action_without_external_authority": false
+    },
+    {
+      "slug": "3d-asset-engineering",
+      "authority_class": "REFERENCE_GUIDANCE",
+      "source_path": "skills/3d-asset-engineering/SKILL.md",
+      "source_blob_sha": "9e9f0492bd55260efb1c96ff4308b35340ad426e",
+      "observe_classes": [
+        "PROJECT_REQUIREMENTS",
+        "ASSET_PIPELINE_EVIDENCE"
+      ],
+      "decide_classes": [
+        "NONBINDING_WORKFLOW_RECOMMENDATIONS"
+      ],
+      "mutate_classes": [
+        "WORKFLOW_BRIEF_ARTIFACTS"
+      ],
+      "can_dispatch": false,
+      "can_transition": false,
+      "can_validate": false,
+      "can_coordinate": false,
+      "can_implement": false,
+      "can_execute_protected_action_without_external_authority": false
     }
   ]
 }

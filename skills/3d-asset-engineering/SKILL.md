@@ -1,6 +1,13 @@
 ---
 name: 3d-asset-engineering
-description: Plan or review 3D modeling, AI-generated 3D assets, CAD or DCC workflows, real-time scenes, export formats, asset manifests, performance, or accessible 3D interactions. Use when a project needs a 3D asset pipeline, artifact handoff, stack choice, or destination validation.
+description: Advisory workflow for 3D asset stack selection, delivery, and validation.
+slug: 3d-asset-engineering
+role: Advisory 3D Asset Workflow Reference
+primary_use: Cross-domain 3D asset planning, stack choice, handoff, and target checks
+avoid_when: A task is already covered by one existing role
+activation_level: Specialist
+depends_on: None
+output_formats: [Brief, Stack, Checks]
 ---
 
 # 3D Asset Engineering
@@ -15,6 +22,7 @@ Use this cross-specialist workflow reference to plan, produce, integrate, or rev
 4. Use [STACK_SELECTION_GUIDE.md](STACK_SELECTION_GUIDE.md) when choosing authoring tools, interchange formats, renderers, or delivery paths.
 5. Use [EXECUTION_FLOW.md](EXECUTION_FLOW.md) to sequence applicable work from P0 through P7.
 6. Use [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md) to separate named format requirements from project contracts and optional heuristics.
+7. Use [OUTPUT_FORMATS.md](OUTPUT_FORMATS.md) for briefs, stack options, and validation records.
 
 ## Keep ownership with the existing roles
 
