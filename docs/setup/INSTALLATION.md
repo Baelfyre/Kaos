@@ -4,7 +4,7 @@ Kontrolled Kaos, the AI-Assisted Development Framework, can be installed through
 
 ## Release Status
 
-The latest published GitHub source/plugin release is [Kontrolled Kaos v1.12.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.12.0), at exact commit `e3a50245313dd3a80f1d4e25c5ead4ab429cd074`. Use the `v1.12.0` tag for reproducible published source. For the changes and qualification limits, see the [v1.12.0 release overview](../reference/releases/v1.12.0.md) and [host compatibility](COMPATIBILITY.md). The prior [Orchestra v1.11.0](../reference/releases/v1.11.0.md) remains available for historical installs.
+The latest verified published GitHub source/plugin release is [Kontrolled Kaos v1.13.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.13.0), immutable release ID `489887567`, at exact commit `6708b67be5d4170af535c4c2ab1a5c5421306eab`. Use the `v1.13.0` tag for reproducible published source. It adds reference-only access to the trusted technology-stack catalog and the pinned UI/UX reference shelf; both remain advisory. See the [v1.13.0 release record](../releases/v1.13.0-technology-stack-catalog-release-candidate.md) and [host compatibility](COMPATIBILITY.md). The owner-authorized v1.14.0 3D Asset Engineering candidate is still pending exact-head qualification and publication, so it is not yet an installable published release. The prior [Orchestra v1.11.0](../reference/releases/v1.11.0.md) remains available for historical installs.
 
 Packaging and version parity do not imply live activation on every host. In particular, Claude Code source packaging was validated, but interactive operation was not independently verified in the release evidence.
 
