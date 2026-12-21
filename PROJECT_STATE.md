@@ -5,12 +5,12 @@
 - **Canonical Branch:** `main`
 - **Base Branch:** `main`
 - **Stable Continuation Branch:** `main`
-- **Current Public Release:** `v1.12.1`
-- **Release Status:** `v1.12.1 PUBLISHED_VERIFIED`
-- **Target Release:** `v1.12.3 SOURCE_CANDIDATE_UNPUBLISHED`
+- **Current Public Release:** v1.13.0
+- **Release Status:** v1.13.0 PUBLISHED_VERIFIED
+- **Target Release:** v1.14.0 OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
-- **Release-Candidate Metadata:** `1.11.0` (`PUBLISHED_VERIFIED`)
+- **Release-Candidate Metadata:** 1.14.0 OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
 - **v1.2.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.3.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.4.0 Release State:** `PUBLISHED_VERIFIED`
@@ -35,6 +35,13 @@
 - **Control Plane State:** `V1_12_1_PUBLISHED_V1_12_3_SOURCE_CANDIDATE`
 - **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
 - **Policy Activation State:** `NOT_PERFORMED`
+
+## v1.14.0 3D Asset Engineering Workflow Candidate
+
+The owner authorized a new Kaos release on December 21, 2026. Candidate base is b9ee7b33f2cfd8425f3e23cbbbbcdc5f02229404. The 3D Asset Engineering workflow is merged in PR #1028. Exact version-candidate checks, release merge, tag, and GitHub Release are pending.
+
+Compliance Registry PR #47 and Supplemental UI/UX Registry PR #1 are merged. The Compliance Registry 3D catalog remains DRAFT and REFERENCE_ONLY, outside trusted Registry v0.5.0. Kaos still pins the earlier 19-reference UI/UX snapshot. The release candidate does not claim either companion source is active in Kaos; see the v1.14.0 release candidate and readiness evidence.
+
 
 ## v1.11.0 Adaptive Assurance and Governance Hardening Publication
 
