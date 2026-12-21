@@ -113,6 +113,8 @@ NORMALIZED_EXPORT_PARITY_PATHS = (
     (Path("skills/the-steward/SKILL.md"), Path("adapters/codex/skills/the-steward/SKILL.md")),
     (Path("skills/the-governor/SKILL.md"), Path("adapters/codex/skills/the-governor/SKILL.md")),
     (Path("skills/the-steward/OUTPUT_FORMATS.md"), Path("adapters/codex/skills/the-steward/OUTPUT_FORMATS.md")),
+    (Path("skills/3d-asset-engineering/SKILL.md"), Path("adapters/codex/skills/3d-asset-engineering/SKILL.md")),
+    (Path("skills/3d-asset-engineering/OUTPUT_FORMATS.md"), Path("adapters/codex/skills/3d-asset-engineering/OUTPUT_FORMATS.md")),
 )
 def print_error(message):
     print(f"\033[91mERROR: {message}\033[0m")

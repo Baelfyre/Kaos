@@ -265,6 +265,23 @@
         "CODE_REVIEW",
         "QUICK_FIX"
       ]
+    },
+    {
+      "primary_use": "Cross-domain 3D asset planning, stack choice, handoff, and target checks",
+      "slug": "3d-asset-engineering",
+      "description": "Advisory workflow for 3D asset stack selection, delivery, and validation.",
+      "avoid_when": "A task is already covered by one existing role",
+      "skill_path": "skills/3d-asset-engineering/SKILL.md",
+      "role": "Advisory 3D Asset Workflow Reference",
+      "name": "3d-asset-engineering",
+      "activation_level": "Specialist",
+      "depends_on": "None",
+      "icon_path": "assets/icons/weaver.ico",
+      "output_formats": [
+        "Brief",
+        "Stack",
+        "Checks"
+      ]
     }
   ]
 }

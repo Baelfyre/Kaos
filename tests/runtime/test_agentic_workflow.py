@@ -66,7 +66,7 @@ def _plan(task):
 def test_awf_machine_contracts_are_source_bound_and_complete():
     contracts = load_agentic_workflow_contracts(ROOT)
     authority = contracts["authority_view"]
-    assert len(authority["specialists"]) == 14
+    assert len(authority["specialists"]) == 15
     dispatch = [item["slug"] for item in authority["specialists"] if item["can_dispatch"]]
     transition = [item["slug"] for item in authority["specialists"] if item["can_transition"]]
     validation = [item["slug"] for item in authority["specialists"] if item["can_validate"]]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Asset Engineering"
+  short_description: "Plan 3D workflows, artifact standards, and delivery checks"
+  default_prompt: "Use $3d-asset-engineering to plan or review a 3D asset pipeline, stack, handoff, or target validation."

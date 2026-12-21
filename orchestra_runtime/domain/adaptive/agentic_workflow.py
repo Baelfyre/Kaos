@@ -339,8 +339,12 @@ def select_agentic_workflow(
         configured_parallelism_cap, int
     ):
         raise TypeError("parallelism_cap must be an integer")
-    if configured_parallelism_cap < 1 or configured_parallelism_cap > len(authorities):
-        raise ValueError("parallelism_cap must fit the canonical specialist roster")
+    executable_authority_count = sum(
+        1 for authority in authorities.values()
+        if authority.authority_class != "REFERENCE_GUIDANCE"
+    )
+    if configured_parallelism_cap < 1 or configured_parallelism_cap > executable_authority_count:
+        raise ValueError("parallelism_cap must fit the executable specialist roster")
     max_parallel = configured_parallelism_cap
     parallel_groups: list[tuple[str, ...]] = []
     if (

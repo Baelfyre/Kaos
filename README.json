@@ -72,6 +72,17 @@
     }
   },
   "capabilities": {
+    "3d_asset_engineering_workflow": {
+      "status": "OPTIONAL_WORKFLOW_REFERENCE",
+      "purpose": "Plan 3D asset authoring, interchange, rendering, and destination-specific delivery checks.",
+      "human_sources": [
+        "skills/3d-asset-engineering/SKILL.md",
+        "skills/3d-asset-engineering/STACK_SELECTION_GUIDE.md",
+        "skills/3d-asset-engineering/EXECUTION_FLOW.md",
+        "skills/3d-asset-engineering/ENGINEERING_STANDARDS.md"
+      ],
+      "authority_note": "Reference only. Existing specialists retain their scope; no new authority, universal asset budget, or runtime dependency is introduced."
+    },
     "adapt_qa_phase_separation_policy": {
       "status": "HUMAN_POLICY_CANONICALIZATION_CANDIDATE",
       "purpose": "Deterministically separates exact human-approved later ADAPT-QA phase inventories from historical assurance inventories without weakening fail-closed behavior.",
@@ -3061,7 +3072,7 @@
     "adaptive_assurance_aq14_documentation": "docs/architecture/ADAPTIVE_ASSURANCE_AQ14.md"
   },
   "specialists": {
-    "count": 14,
+    "count": 15,
     "registry_source": "machine/specialists/registry.v1.json",
     "human_index": "SKILL_INDEX.md",
     "routing_reference": "ROUTING_MAP.md",

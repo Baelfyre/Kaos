@@ -63,6 +63,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = ROOT / "machine" / "adaptive" / "aq3-specialist-assurance-contract.v1.json"
 SCHEMA_PATH = ROOT / "machine" / "schemas" / "specialist-assurance-contract.v1.schema.json"
 REGISTRY_PATH = ROOT / "machine" / "specialists" / "registry.v1.json"
+AUTHORITY_VIEW_PATH = ROOT / "machine" / "specialists" / "authority-view.v1.json"
 SOURCE = "orchestra:aef8d55b4b941066a2c958629eac79729133bd31"
 AQ3_CONTEXT = {
     "candidate_ref": "candidate:aq3",
@@ -237,6 +238,16 @@ def _assert_aq3_contract_runtime_parity(
         specialists = registry["specialists"]
         assert isinstance(specialists, list)
         registry_slugs = tuple(str(item["slug"]) for item in specialists)
+    authority_view = _json(AUTHORITY_VIEW_PATH)
+    authorities = authority_view["specialists"]
+    assert isinstance(authorities, list)
+    reference_guidance_slugs = {
+        str(item["slug"])
+        for item in authorities
+        if item["authority_class"] == "REFERENCE_GUIDANCE"
+    }
+    assert reference_guidance_slugs.issubset(set(registry_slugs))
+    registry_slugs = tuple(slug for slug in registry_slugs if slug not in reference_guidance_slugs)
     assert len(CANONICAL_SPECIALIST_ORDER) == len(registry_slugs)
     assert set(CANONICAL_SPECIALIST_ORDER) == set(registry_slugs)
     assert contract["canonical_specialist_order"] == list(CANONICAL_SPECIALIST_ORDER)
@@ -286,12 +297,26 @@ def test_aq3_parity_guards_reject_schema_valid_policy_and_registry_drift() -> No
 
     registry = _json(REGISTRY_PATH)
     specialists = registry["specialists"]
+    authority_view = _json(AUTHORITY_VIEW_PATH)
+    authorities = authority_view["specialists"]
     assert isinstance(specialists, list)
+    assert isinstance(authorities, list)
+    reference_guidance_slugs = {
+        str(item["slug"])
+        for item in authorities
+        if item["authority_class"] == "REFERENCE_GUIDANCE"
+    }
     registry_slugs = tuple(str(item["slug"]) for item in specialists)
+    executable_registry_slugs = tuple(
+        slug for slug in registry_slugs if slug not in reference_guidance_slugs
+    )
     with pytest.raises(AssertionError):
         _assert_aq3_contract_runtime_parity(contract, registry_slugs=(*registry_slugs, "new-specialist"))
+    missing_executable_slugs = tuple(
+        slug for slug in registry_slugs if slug != executable_registry_slugs[-1]
+    )
     with pytest.raises(AssertionError):
-        _assert_aq3_contract_runtime_parity(contract, registry_slugs=registry_slugs[:-1])
+        _assert_aq3_contract_runtime_parity(contract, registry_slugs=missing_executable_slugs)
 
 
 def test_receipt_round_trip_is_deterministic_and_source_bound() -> None:
