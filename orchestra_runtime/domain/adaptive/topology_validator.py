@@ -25,7 +25,6 @@ EXPECTED_SPECIALISTS = frozenset(
         "scribe",
         "clockwork",
         "ponytail",
-        "3d-asset-engineering",
     }
 )
 REQUIRED_COMPOSITION_INVARIANT_IDS = tuple(f"AWF-I{index:02d}" for index in range(1, 27))

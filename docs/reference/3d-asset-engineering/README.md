@@ -1,7 +1,4 @@
----
-name: 3d-asset-engineering
-description: Advisory workflow for 3D asset stack selection, delivery, and validation.
----
+> Optional reference. This guide creates no specialist or decision authority.
 
 # 3D Asset Engineering
 

@@ -62,6 +62,8 @@ Restrict code coverage: OFF
 Automatically request Copilot code review: OFF
 ```
 
+Do not explicitly request Copilot code review in ordinary Kaos development. Automatic Copilot review is off in the documented ruleset. Required CI, CodeQL, and any independently required review remain applicable. A quota failure does not satisfy a required approval.
+
 The bypass list is intentionally retained for operational access by trusted roles/apps. Do not treat membership in that list as governance authorization.
 
 ```text

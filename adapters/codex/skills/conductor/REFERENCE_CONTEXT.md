@@ -8,13 +8,13 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     # Execution Modes Policy
 
     ## Purpose
-    This document defines the formal execution modes policy for Orchestra. It establishes when the Conductor uses FAST, STANDARD, GOVERNED, AUDIT, or DESTRUCTIVE execution, aligning router-first context loading with governance and safety requirements.
+    Select FAST, STANDARD, GOVERNED, AUDIT, or DESTRUCTIVE execution with router-first context loading and safety gates.
 
     ## Scope
-    This policy applies exclusively to Conductor intent classification, mode selection, and context retrieval. It governs how execution modes escalate based on task complexity and risk.
+    Applies to Conductor intent classification, mode selection, and context retrieval. Escalate by complexity and risk.
 
     ## Mode Selection Principle
-    The Conductor must select the execution mode that provides the lowest safe friction. The mode determines which context is loaded, how governance is enforced, and what validation is required before execution.
+    Choose the lowest-friction safe mode for context, governance, and validation.
 
     ## Execution Modes
 
@@ -31,17 +31,17 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
 
     ## Risk Mode != Governance Profile
 
-    Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` (through granted PR/CI), or `FULL_AUTONOMOUS` (through granted merge/phase progression). Profiles only reduce effective authority; increases require human authority, children cannot exceed parents, and hard boundaries remain separate. See [Governed Autonomy Modes](../governance/GOVERNED_AUTONOMY_MODES.md).
+    Governance profiles are independent: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` (granted PR/CI), or `FULL_AUTONOMOUS` (granted merge/phase progression). Profiles only reduce authority. Increases require human authority, children cannot exceed parents, and hard boundaries remain separate. See [Governed Autonomy Modes](../governance/GOVERNED_AUTONOMY_MODES.md).
 
 
     ## FAST mode
     - **Purpose**: Rapid execution of simple, low-risk, well-defined tasks.
-    - **Allowed Task Types**: Syntax formatting, typo fixes, simple UI tweaks, and unambiguous singular code changes.
-    - **Required Context**: Only the immediate file being edited and the required specialist `SKILL.md` file.
+    - **Allowed Task Types**: Syntax formatting, typo fixes, simple UI tweaks, and unambiguous single-owner code changes, including a directly paired unit test when needed.
+    - **Required Context**: Target file and required specialist `SKILL.md`.
     - **Excluded Context**: Full repository index, `GOVERNANCE_LAYER.md`, `ROUTING_MAP.md`, and multi-specialist files.
     - **Governance Status**: NOT_REQUIRED.
-    - **Validation Requirements**: None beyond basic compiler/syntax checks.
-    - **Escalation Triggers**: If the task requires architectural changes or touches multiple files, escalate to STANDARD mode.
+    - **Validation Requirements**: Basic syntax checks and directly relevant tests, including a paired unit test when applicable. Required repository checks still apply.
+    - **Escalation Triggers**: Use STANDARD for architecture or scope beyond an isolated change and paired test. Security, persistence, governance, and release exclusions still apply.
     - **Expected Result Status**: Task completed directly.
 
     ## STANDARD mode
@@ -55,17 +55,17 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     - **Expected Result Status**: Feature implemented and locally validated.
 
     ## GOVERNED mode
-    - **Purpose**: Execution of tasks that require structural, security, or compliance oversight.
+    - **Purpose**: Structural, security, or compliance oversight.
     - **Allowed Task Types**: Database migrations, authentication/authorization updates, secret handling, cross-service APIs, and privacy-impacting features.
     - **Required Context**: Affected files, `docs/governance/GOVERNANCE_LAYER.md` (only when governance triggers are present), and required domain specialist skills.
     - **Excluded Context**: Irrelevant domain skills.
     - **Governance Status**: REQUIRED.
     - **Validation Requirements**: Full test suite, governance checks, and explicit compliance verification.
-    - **Escalation Triggers**: If the task requires formal read-only review or is considered too risky for immediate implementation, escalate to AUDIT mode.
+    - **Escalation Triggers**: Use AUDIT for formal read-only review or work too risky for immediate implementation.
     - **Expected Result Status**: Implementation verified against governance constraints.
 
     ## AUDIT mode
-    - **Purpose**: Formal read-only review, compliance auditing, and risk assessment.
+    - **Purpose**: Formal read-only review and risk assessment.
     - **Allowed Task Types**: Security reviews, architecture reviews, compliance audits, and resilience planning.
     - **Required Context**: Entire feature slice, `GOVERNANCE_LAYER.md`, and relevant audit specialist skills (e.g., Arbiter, Cipher, Clockwork).
     - **Excluded Context**: Implementation-only execution contexts.
@@ -75,9 +75,9 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     - **Expected Result Status**: Audit report delivered. (AUDIT mode is read-only unless the user explicitly approves remediation work.)
 
     ## DESTRUCTIVE mode
-    - **Purpose**: Execution of high-risk tasks that modify production data, perform destructive negative testing, or bypass normal safety constraints.
+    - **Purpose**: High-risk production changes, destructive negative testing, or guardrail bypass.
     - **Allowed Task Types**: Chaos testing, negative path simulation, and authorized live data modification.
-    - **Required Context**: Target environment context, guardrail scripts, and Dagger skill.
+    - **Required Context**: Target environment, guardrail scripts, and Dagger skill.
     - **Excluded Context**: Standard implementation context.
     - **Governance Status**: BLOCKED_PENDING_AUTHORIZATION.
     - **Validation Requirements**: Strict guardrail validation, explicit user authorization, and fail-closed state confirmation.
@@ -95,7 +95,7 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     | Chaos testing | DESTRUCTIVE | BLOCKED_PENDING_AUTHORIZATION | Guardrails, Dagger SKILL.md | User Auth, Guardrail tests |
 
     ## Escalation Rules
-    - **FAST to STANDARD**: Escalate if the task scope expands beyond a single isolated file or requires architectural consideration.
+    - **FAST to STANDARD**: Escalate if the task expands beyond an isolated change and its paired test or requires architectural consideration.
     - **STANDARD to GOVERNED**: Escalate if the task touches security, privacy, authentication, or structural database state.
     - **GOVERNED to AUDIT**: Escalate if the proposed changes are too high-risk for direct implementation and require formal read-only review first.
     - **any mode to DESTRUCTIVE**: Any task requiring destructive testing, production modification, or guardrail bypass is immediately placed in a DESTRUCTIVE blocked state.
@@ -104,7 +104,7 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     `NOT_REQUIRED` applies to FAST without compliance impact; `CONDITIONAL` to ordinary Standard work; `REQUIRED` to Governed/Audit; and `BLOCKED_PENDING_AUTHORIZATION` to Destructive work.
 
     ## Validation Requirements
-    Risk mode sets validation depth; Governed and Destructive require programmatic guardrails and the applicable full suite.
+    Use targeted checks when sufficient. Governed and Destructive modes require guardrails and the applicable full suite. Apply independent review and transition gates when required. Reassess new risks and authority.
 
     ## Required Exclusions
     - FAST mode cannot be used for security, CI/CD, release, destructive, database migration, credential, compliance, or governance tasks.
@@ -167,7 +167,6 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     | `conductor` | Routing and sequencing | Classify every request; resolve ownership, cross-domain sequencing, adaptive routing, access split, workflow, architecture and governance intake | Full orchestration after clear single-specialist route | Routing owner | `SKILL_INDEX.md`; `ROUTING_MAP.md` for ambiguity; OR-GOV-5 for material intake | Routing Plan,Prompts |
     | `the-tuner` | Cross-domain contract coordination | multi-domain gap, conflict, governance-contract dependency change, semantic invalidation, or staleness | single-owner work | Coordination only | protocol; governance dependency guide when OR-GOV-6 applies | Collaboration Review,Cross-Layer Contract Packet,Contradiction Report,Re-entry Recommendation |
     | `clockwork` | Architecture, layering, service boundaries, complexity decisions, scale posture, refactor structure | architecture redesign, layering drift, service boundary change, complexity evaluation, scale posture, refactor strategy | straightforward code edit already designed | Technical review owner | none by default | Compact,Full |
-    | `3d-asset-engineering` | 3D asset workflow reference | Cross-domain 3D planning, stack selection, handoff, target validation | Single-owner tasks covered by an existing role | Advisory; no decision authority | This skill and its guides | Brief,Stack,Checks |
     | `cipher` | Technical security and privacy-control review | authorization model, secrets handling, RBAC, threat exposure, privacy-control design | legal/privacy-obligation governance or offensive testing | Technical review owner | security-sensitive slice only | Caveman,Full Security Review |
     | `cloak` | UI/UX, accessibility, responsive layout, interaction design | accessibility remediation, layout design, user-flow clarity, responsive behavior | backend logic, DB design, security policy | Technical review owner | frontend slice only | QUICK_UI_HANDOFF,DOCUMENT_REVIEW,FORMAL_UI_AUDIT |
     | `chronicler` | Database and persistence semantics | migration semantics, `MigrationRiskContract`, schema design, ORM behavior, data integrity, normalization | UI review or general QA | Technical review owner | persistence slice only | Caveman,Normalization Output |
@@ -176,6 +175,10 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     | `weaver` | Diagrams and visual models | UML, ERD, Mermaid, PlantUML, workflow visualization | code implementation or policy review | Technical artifact owner | diagram target domain only | Mermaid,PlantUML |
     | `scribe` | Documentation, domain narrative, and traceability | README/changelog/docs; `SPEC_TO_SYSTEM`; `SYSTEM_TO_DOCS`; `RECONCILE`; domain and research narrative; requirements traceability; as-built and drift review | technical architecture, persistence, formal models, security, QA, UI/UX, governance, or implementation decisions | Documentation and traceability owner | source/project evidence plus needed specialist facts | Mode 1,Mode 2,Mode 3 |
     | `ponytail` | Implementation after design is ready | scoped code edit, bug fix with known owner, minimal safe implementation | architecture, security, DB, governance, or ambiguous ownership | Execution owner | active file slice plus routed specialist guidance | IMPLEMENTATION_PLAN,CODE_REVIEW,QUICK_FIX |
+
+    ## Optional references
+
+    [3D asset engineering](docs/reference/3d-asset-engineering/README.md) provides advisory workflow guidance. Conductor may load it for relevant work. Existing specialists retain decision ownership.
 
     ## Avoid-When Notes
 
@@ -210,7 +213,7 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     Include only context required by the selected mode. Do not load full READMEs, governance files, skills, or routing maps without a direct trigger.
 
     ## Standard Prompt Package
-    Every assembled prompt must include the following metadata block:
+    Include only the fields needed for the selected mode. The standard package can include the following metadata:
 
     - **Task**: The immediate goal to accomplish.
     - **Intent**: What the user ultimately wants (e.g., bug fix, feature, audit).
