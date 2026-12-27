@@ -13,16 +13,16 @@
     "license": "MIT",
     "package_version": "1.14.0",
     "package_version_source": "plugin.json#/version",
-    "current_public_release": "v1.13.0",
-    "current_public_release_commit": "6708b67be5d4170af535c4c2ab1a5c5421306eab",
+    "current_public_release": "v1.14.0",
+    "current_public_release_commit": "e753df338a58c4cb17281b63ebfefe3768347cb4",
     "current_public_release_state_scope": "LIVE_VERIFIED_PUBLICATION",
-    "main_contains_post_release_work": true,
+    "main_contains_post_release_work": false,
     "next_release_plan": {
-      "version": "v1.14.0",
-      "status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
-      "scope": "3D Asset Engineering workflow, package parity, and release records."
+      "version": null,
+      "status": "NOT_ASSIGNED",
+      "scope": null
     },
-    "next_release_plan_status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+    "next_release_plan_status": "NOT_ASSIGNED",
     "release_candidate": {
       "version": "1.11.0",
       "status": "PUBLISHED_VERIFIED",
@@ -80,10 +80,10 @@
       "status": "OPTIONAL_WORKFLOW_REFERENCE",
       "purpose": "Plan 3D asset authoring, interchange, rendering, and destination-specific delivery checks.",
       "human_sources": [
-        "skills/3d-asset-engineering/SKILL.md",
-        "skills/3d-asset-engineering/STACK_SELECTION_GUIDE.md",
-        "skills/3d-asset-engineering/EXECUTION_FLOW.md",
-        "skills/3d-asset-engineering/ENGINEERING_STANDARDS.md"
+        "docs/reference/3d-asset-engineering/README.md",
+        "docs/reference/3d-asset-engineering/STACK_SELECTION_GUIDE.md",
+        "docs/reference/3d-asset-engineering/EXECUTION_FLOW.md",
+        "docs/reference/3d-asset-engineering/ENGINEERING_STANDARDS.md"
       ],
       "authority_note": "Reference only. Existing specialists retain their scope; no new authority, universal asset budget, or runtime dependency is introduced."
     },
@@ -3076,7 +3076,7 @@
     "adaptive_assurance_aq14_documentation": "docs/architecture/ADAPTIVE_ASSURANCE_AQ14.md"
   },
   "specialists": {
-    "count": 15,
+    "count": 14,
     "registry_source": "machine/specialists/registry.v1.json",
     "human_index": "SKILL_INDEX.md",
     "routing_reference": "ROUTING_MAP.md",
@@ -3328,23 +3328,23 @@
     "continuity_rule": "Repository memory and external handoffs cannot promote source state without verified Git/source evidence."
   },
   "release_state": {
-    "current_public_release": "v1.13.0",
-    "release_commit": "6708b67be5d4170af535c4c2ab1a5c5421306eab",
+    "current_public_release": "v1.14.0",
+    "release_commit": "e753df338a58c4cb17281b63ebfefe3768347cb4",
     "state_scope": "LIVE_VERIFIED_PUBLICATION",
-    "release_evidence": "GITHUB_RELEASE_ID_489887567",
-    "publication_closeout": "GITHUB_RELEASE_ID_489887567_PLUS_TAG_READBACK",
-    "post_release_main_contains_significant_changes": true,
-    "provisional_next_release": "v1.14.0",
-    "provisional_next_release_status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+    "release_evidence": "GITHUB_RELEASE_ID_490833846",
+    "publication_closeout": "GITHUB_RELEASE_ID_490833846_PLUS_TAG_READBACK",
+    "post_release_main_contains_significant_changes": false,
+    "provisional_next_release": null,
+    "provisional_next_release_status": "NOT_ASSIGNED",
     "release_tracking_issue": 991,
     "release_tracking_issue_state": "CLOSED_COMPLETED",
     "publication_authorized": true,
-    "publication_target": "OWNER_AUTHORIZED_V1_14_0_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+    "publication_target": "V1_14_0_PUBLISHED_VERIFIED",
     "release_candidate": "docs/releases/v1.14.0-3d-asset-engineering-workflow-release-candidate.md",
-    "release_candidate_status": "OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION",
+    "release_candidate_status": "PUBLISHED_VERIFIED",
     "release_candidate_source_baseline": "b9ee7b33f2cfd8425f3e23cbbbbcdc5f02229404",
-    "published_tag": "v1.13.0",
-    "published_release_id": "489887567",
+    "published_tag": "v1.14.0",
+    "published_release_id": "490833846",
     "release_candidate_support_link": "https://buymeacoffee.com/baelfyre",
     "release_candidate_v1_9_0": "docs/releases/v1.9.0-ui-execution-fidelity-release-candidate.md",
     "release_readiness_v1_10_0": "docs/validation/V1_10_0_RELEASE_READINESS_EVIDENCE.md",

@@ -66,7 +66,7 @@ def _plan(task):
 def test_awf_machine_contracts_are_source_bound_and_complete():
     contracts = load_agentic_workflow_contracts(ROOT)
     authority = contracts["authority_view"]
-    assert len(authority["specialists"]) == 15
+    assert len(authority["specialists"]) == 14
     dispatch = [item["slug"] for item in authority["specialists"] if item["can_dispatch"]]
     transition = [item["slug"] for item in authority["specialists"] if item["can_transition"]]
     validation = [item["slug"] for item in authority["specialists"] if item["can_validate"]]
@@ -349,3 +349,16 @@ def test_router_service_rejects_agentic_profile_on_non_conductor_route():
     task = _task(task_id="wrong-owner")
     with pytest.raises(ValueError, match="requires Conductor routing"):
         _router().route(Command("cloak", task["goal"], "test"), _routing_context(task))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"primary_owner": "3d-asset-engineering"},
+        {"reentry_specialists": ["3d-asset-engineering"]},
+        {"critic_owner": "3d-asset-engineering", "critic_domain": "UI_UX"},
+    ],
+)
+def test_3d_reference_cannot_be_dispatched_as_a_specialist(overrides):
+    with pytest.raises(ValueError, match="canonical authority view"):
+        _plan(_task(**overrides))

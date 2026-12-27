@@ -5,12 +5,16 @@
 - **Canonical Branch:** `main`
 - **Base Branch:** `main`
 - **Stable Continuation Branch:** `main`
-- **Current Public Release:** v1.13.0
-- **Release Status:** v1.13.0 PUBLISHED_VERIFIED
-- **Target Release:** v1.14.0 OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
+- **Current Public Release:** v1.14.0
+- **Release Status:** v1.14.0 PUBLISHED_VERIFIED
+- **v1.14.0 Release Commit:** `e753df338a58c4cb17281b63ebfefe3768347cb4`
+- **v1.14.0 Release Tree:** `bb79df1d8b6d70bf7339a5d227a0f0da4facf004`
+- **v1.14.0 GitHub Release:** `490833846`
+- **Target Release:** Not assigned
+- **Active Phase:** Routing and continuity refinement, development candidate
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
-- **Release-Candidate Metadata:** 1.14.0 OWNER_AUTHORIZED_SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
+- **Release-Candidate Metadata:** No subsequent release candidate assigned
 - **v1.2.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.3.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.4.0 Release State:** `PUBLISHED_VERIFIED`
@@ -32,15 +36,15 @@
 - **v1.8.0 Tag Ref:** lightweight `commit` ref targeting the exact release commit
 - **v1.8.0 GitHub Release:** id `RE_kwDOS_4UtM4WyusI`, immutable, non-draft, non-prerelease, independently verified latest
 - **v1.8.0 Post-Publication Verification:** PASS
-- **Control Plane State:** `V1_12_1_PUBLISHED_V1_12_3_SOURCE_CANDIDATE`
+- **Historical Control Plane State:** `V1_12_1_PUBLISHED_V1_12_3_SOURCE_CANDIDATE`
 - **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
 - **Policy Activation State:** `NOT_PERFORMED`
 
-## v1.14.0 3D Asset Engineering Workflow Candidate
+## v1.14.0 3D Asset Engineering Workflow Publication
 
-The owner authorized a new Kaos release on December 21, 2026. Candidate base is b9ee7b33f2cfd8425f3e23cbbbbcdc5f02229404. The 3D Asset Engineering workflow is merged in PR #1028. Exact version-candidate checks, release merge, tag, and GitHub Release are pending.
+The 3D Asset Engineering workflow was merged in PR #1028. GitHub Release v1.14.0 was published on December 21, 2026, with tag `v1.14.0` pointing to `e753df338a58c4cb17281b63ebfefe3768347cb4`. The release ID is `490833846`. Earlier candidate evidence remains historical.
 
-Compliance Registry PR #47 and Supplemental UI/UX Registry PR #1 are merged. The Compliance Registry 3D catalog remains DRAFT and REFERENCE_ONLY, outside trusted Registry v0.5.0. Kaos still pins the earlier 19-reference UI/UX snapshot. The release candidate does not claim either companion source is active in Kaos; see the v1.14.0 release candidate and readiness evidence.
+Compliance Registry PR #47 and Supplemental UI/UX Registry PR #1 are merged. The Compliance Registry 3D catalog remains DRAFT and REFERENCE_ONLY, outside trusted Registry v0.5.0. Kaos still pins the earlier 19-reference UI/UX snapshot. The published release does not claim either companion source is active in Kaos; see the v1.14.0 release candidate and readiness evidence.
 
 
 ## v1.11.0 Adaptive Assurance and Governance Hardening Publication

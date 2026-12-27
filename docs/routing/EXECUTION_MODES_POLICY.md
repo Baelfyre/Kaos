@@ -1,13 +1,13 @@
 # Execution Modes Policy
 
 ## Purpose
-This document defines the formal execution modes policy for Orchestra. It establishes when the Conductor uses FAST, STANDARD, GOVERNED, AUDIT, or DESTRUCTIVE execution, aligning router-first context loading with governance and safety requirements.
+Select FAST, STANDARD, GOVERNED, AUDIT, or DESTRUCTIVE execution with router-first context loading and safety gates.
 
 ## Scope
-This policy applies exclusively to Conductor intent classification, mode selection, and context retrieval. It governs how execution modes escalate based on task complexity and risk.
+Applies to Conductor intent classification, mode selection, and context retrieval. Escalate by complexity and risk.
 
 ## Mode Selection Principle
-The Conductor must select the execution mode that provides the lowest safe friction. The mode determines which context is loaded, how governance is enforced, and what validation is required before execution.
+Choose the lowest-friction safe mode for context, governance, and validation.
 
 ## Execution Modes
 
@@ -24,17 +24,17 @@ Delegated phase execution is permitted in `STANDARD` and `GOVERNED` modes when a
 
 ## Risk Mode != Governance Profile
 
-Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` (through granted PR/CI), or `FULL_AUTONOMOUS` (through granted merge/phase progression). Profiles only reduce effective authority; increases require human authority, children cannot exceed parents, and hard boundaries remain separate. See [Governed Autonomy Modes](../governance/GOVERNED_AUTONOMY_MODES.md).
+Governance profiles are independent: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` (granted PR/CI), or `FULL_AUTONOMOUS` (granted merge/phase progression). Profiles only reduce authority. Increases require human authority, children cannot exceed parents, and hard boundaries remain separate. See [Governed Autonomy Modes](../governance/GOVERNED_AUTONOMY_MODES.md).
 
 
 ## FAST mode
 - **Purpose**: Rapid execution of simple, low-risk, well-defined tasks.
-- **Allowed Task Types**: Syntax formatting, typo fixes, simple UI tweaks, and unambiguous singular code changes.
-- **Required Context**: Only the immediate file being edited and the required specialist `SKILL.md` file.
+- **Allowed Task Types**: Syntax formatting, typo fixes, simple UI tweaks, and unambiguous single-owner code changes, including a directly paired unit test when needed.
+- **Required Context**: Target file and required specialist `SKILL.md`.
 - **Excluded Context**: Full repository index, `GOVERNANCE_LAYER.md`, `ROUTING_MAP.md`, and multi-specialist files.
 - **Governance Status**: NOT_REQUIRED.
-- **Validation Requirements**: None beyond basic compiler/syntax checks.
-- **Escalation Triggers**: If the task requires architectural changes or touches multiple files, escalate to STANDARD mode.
+- **Validation Requirements**: Basic syntax checks and directly relevant tests, including a paired unit test when applicable. Required repository checks still apply.
+- **Escalation Triggers**: Use STANDARD for architecture or scope beyond an isolated change and paired test. Security, persistence, governance, and release exclusions still apply.
 - **Expected Result Status**: Task completed directly.
 
 ## STANDARD mode
@@ -48,17 +48,17 @@ Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` 
 - **Expected Result Status**: Feature implemented and locally validated.
 
 ## GOVERNED mode
-- **Purpose**: Execution of tasks that require structural, security, or compliance oversight.
+- **Purpose**: Structural, security, or compliance oversight.
 - **Allowed Task Types**: Database migrations, authentication/authorization updates, secret handling, cross-service APIs, and privacy-impacting features.
 - **Required Context**: Affected files, `docs/governance/GOVERNANCE_LAYER.md` (only when governance triggers are present), and required domain specialist skills.
 - **Excluded Context**: Irrelevant domain skills.
 - **Governance Status**: REQUIRED.
 - **Validation Requirements**: Full test suite, governance checks, and explicit compliance verification.
-- **Escalation Triggers**: If the task requires formal read-only review or is considered too risky for immediate implementation, escalate to AUDIT mode.
+- **Escalation Triggers**: Use AUDIT for formal read-only review or work too risky for immediate implementation.
 - **Expected Result Status**: Implementation verified against governance constraints.
 
 ## AUDIT mode
-- **Purpose**: Formal read-only review, compliance auditing, and risk assessment.
+- **Purpose**: Formal read-only review and risk assessment.
 - **Allowed Task Types**: Security reviews, architecture reviews, compliance audits, and resilience planning.
 - **Required Context**: Entire feature slice, `GOVERNANCE_LAYER.md`, and relevant audit specialist skills (e.g., Arbiter, Cipher, Clockwork).
 - **Excluded Context**: Implementation-only execution contexts.
@@ -68,9 +68,9 @@ Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` 
 - **Expected Result Status**: Audit report delivered. (AUDIT mode is read-only unless the user explicitly approves remediation work.)
 
 ## DESTRUCTIVE mode
-- **Purpose**: Execution of high-risk tasks that modify production data, perform destructive negative testing, or bypass normal safety constraints.
+- **Purpose**: High-risk production changes, destructive negative testing, or guardrail bypass.
 - **Allowed Task Types**: Chaos testing, negative path simulation, and authorized live data modification.
-- **Required Context**: Target environment context, guardrail scripts, and Dagger skill.
+- **Required Context**: Target environment, guardrail scripts, and Dagger skill.
 - **Excluded Context**: Standard implementation context.
 - **Governance Status**: BLOCKED_PENDING_AUTHORIZATION.
 - **Validation Requirements**: Strict guardrail validation, explicit user authorization, and fail-closed state confirmation.
@@ -88,7 +88,7 @@ Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` 
 | Chaos testing | DESTRUCTIVE | BLOCKED_PENDING_AUTHORIZATION | Guardrails, Dagger SKILL.md | User Auth, Guardrail tests |
 
 ## Escalation Rules
-- **FAST to STANDARD**: Escalate if the task scope expands beyond a single isolated file or requires architectural consideration.
+- **FAST to STANDARD**: Escalate if the task expands beyond an isolated change and its paired test or requires architectural consideration.
 - **STANDARD to GOVERNED**: Escalate if the task touches security, privacy, authentication, or structural database state.
 - **GOVERNED to AUDIT**: Escalate if the proposed changes are too high-risk for direct implementation and require formal read-only review first.
 - **any mode to DESTRUCTIVE**: Any task requiring destructive testing, production modification, or guardrail bypass is immediately placed in a DESTRUCTIVE blocked state.
@@ -97,7 +97,7 @@ Governance Profile is orthogonal: `HUMAN_GOVERNED` (default), `SEMI_AUTONOMOUS` 
 `NOT_REQUIRED` applies to FAST without compliance impact; `CONDITIONAL` to ordinary Standard work; `REQUIRED` to Governed/Audit; and `BLOCKED_PENDING_AUTHORIZATION` to Destructive work.
 
 ## Validation Requirements
-Risk mode sets validation depth; Governed and Destructive require programmatic guardrails and the applicable full suite.
+Use targeted checks when sufficient. Governed and Destructive modes require guardrails and the applicable full suite. Apply independent review and transition gates when required. Reassess new risks and authority.
 
 ## Required Exclusions
 - FAST mode cannot be used for security, CI/CD, release, destructive, database migration, credential, compliance, or governance tasks.

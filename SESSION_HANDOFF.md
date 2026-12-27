@@ -1,35 +1,20 @@
 # Session Handoff
 
-- **Canonical Repo:** `Baelfyre/Orchestra`
+- **Canonical Repo:** `Baelfyre/Kaos`
 - **Canonical Branch:** `main`
 - **Base Branch:** `main`
-- **Current Public Release:** `v1.11.0`
-- **Release-Candidate Metadata:** `1.11.0` (`PUBLISHED_VERIFIED`)
-- **Target Release:** `v1.12.0 SCOPE_APPROVED_CANDIDATE_PENDING_VALIDATION`
-- **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
-- **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
-- **v1.2.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.3.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.4.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.5.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.6.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.6.0 Release Commit:** `ba35764a14111518c7da729b5a4c69c6af485a9b`
-- **v1.6.0 GitHub Release:** id `371748233`, immutable and historical after v1.7.0
-- **v1.7.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.7.0 Release Commit:** `e5305ef3e160209a0345bd2c7843c923940e62c5`
-- **v1.7.0 Release Tree:** `7b7a0f6d5dd5376a62125ed1c6b037284e519c69`
-- **v1.7.0 Tag Ref:** lightweight `commit` ref targeting the exact release commit
-- **v1.7.0 GitHub Release:** id `376713145`, immutable, non-draft, non-prerelease, independently verified latest
-- **v1.7.0 Post-Publication Verification:** run `32898750932` PASS
-- **v1.8.0 Release State:** `PUBLISHED_VERIFIED`
-- **v1.8.0 Release Commit:** `dad1f153f1be6522a8a7964258a2122a8d057596`
-- **v1.8.0 Release Tree:** `4effcd97e15f843c8c0d9d45217870ee9d6480ff`
-- **v1.8.0 Tag Ref:** lightweight `commit` ref targeting the exact release commit
-- **v1.8.0 GitHub Release:** id `RE_kwDOS_4UtM4WyusI`, immutable, non-draft, non-prerelease, independently verified latest
-- **v1.8.0 Post-Publication Verification:** PASS
-- **Control Plane State:** `V1_11_0_PUBLISHED`
-- **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
-- **Policy Activation:** `NOT_PERFORMED`
+
+Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STATE.md). Verify live Git and GitHub state before continuing.
+
+## Routing and continuity development handoff
+
+- Development branch: `JEO/kaos-proportional-routing-20261227`
+- Baseline: `e753df338a58c4cb17281b63ebfefe3768347cb4` on `main` (published v1.14.0).
+- Scope: proportional routing guidance, reference-only 3D material, bounded Dagger simulations, release and handoff reconciliation, and no explicit Copilot review request.
+- Qualification and the exact candidate SHA are recorded on the development pull request. Verify its live checks and head before continuing.
+- Provider capacity and live dispatcher backpressure remain unqualified. No merge, release, policy activation, or installed-plugin update is authorized by this handoff.
+
+The following records are historical publication and continuity evidence.
 
 ## v1.11.0 Adaptive Assurance and Governance Hardening Publication Continuity
 

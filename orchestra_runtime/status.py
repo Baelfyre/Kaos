@@ -490,10 +490,12 @@ def collect_project_status(repo_path: Path) -> tuple[ProjectStatus, list[str], l
     if state_file.is_file():
         try:
             content = state_file.read_text(encoding="utf-8")
-            rel_m = re.search(r"-\s*\*\*Current Public Release:\*\*\s*`([^`]+)`", content)
+            rel_m = re.search(r"^\s*-\s*\*\*Current Public Release:\*\*\s*`?([^`\s]+)`?\s*$", content, re.M)
             if rel_m:
                 current_release = rel_m.group(1).strip()
-            task_m = re.search(r"-\s*\*\*Next Active Software Task:\*\*\s*(.+)", content)
+            task_m = re.search(r"^\s*-\s*\*\*Active Phase:\*\*\s*(.+)$", content, re.M)
+            if not task_m:
+                task_m = re.search(r"^\s*-\s*\*\*Next Active Software Task:\*\*\s*(.+)$", content, re.M)
             if task_m:
                 active_phase = task_m.group(1).strip()
         except Exception:

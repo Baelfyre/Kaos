@@ -37,7 +37,6 @@ Lightweight routing index. Load a specialist `SKILL.md` only when it will execut
 | `conductor` | Routing and sequencing | Classify every request; resolve ownership, cross-domain sequencing, adaptive routing, access split, workflow, architecture and governance intake | Full orchestration after clear single-specialist route | Routing owner | `SKILL_INDEX.md`; `ROUTING_MAP.md` for ambiguity; OR-GOV-5 for material intake | Routing Plan,Prompts |
 | `the-tuner` | Cross-domain contract coordination | multi-domain gap, conflict, governance-contract dependency change, semantic invalidation, or staleness | single-owner work | Coordination only | protocol; governance dependency guide when OR-GOV-6 applies | Collaboration Review,Cross-Layer Contract Packet,Contradiction Report,Re-entry Recommendation |
 | `clockwork` | Architecture, layering, service boundaries, complexity decisions, scale posture, refactor structure | architecture redesign, layering drift, service boundary change, complexity evaluation, scale posture, refactor strategy | straightforward code edit already designed | Technical review owner | none by default | Compact,Full |
-| `3d-asset-engineering` | 3D asset workflow reference | Cross-domain 3D planning, stack selection, handoff, target validation | Single-owner tasks covered by an existing role | Advisory; no decision authority | This skill and its guides | Brief,Stack,Checks |
 | `cipher` | Technical security and privacy-control review | authorization model, secrets handling, RBAC, threat exposure, privacy-control design | legal/privacy-obligation governance or offensive testing | Technical review owner | security-sensitive slice only | Caveman,Full Security Review |
 | `cloak` | UI/UX, accessibility, responsive layout, interaction design | accessibility remediation, layout design, user-flow clarity, responsive behavior | backend logic, DB design, security policy | Technical review owner | frontend slice only | QUICK_UI_HANDOFF,DOCUMENT_REVIEW,FORMAL_UI_AUDIT |
 | `chronicler` | Database and persistence semantics | migration semantics, `MigrationRiskContract`, schema design, ORM behavior, data integrity, normalization | UI review or general QA | Technical review owner | persistence slice only | Caveman,Normalization Output |
@@ -46,6 +45,10 @@ Lightweight routing index. Load a specialist `SKILL.md` only when it will execut
 | `weaver` | Diagrams and visual models | UML, ERD, Mermaid, PlantUML, workflow visualization | code implementation or policy review | Technical artifact owner | diagram target domain only | Mermaid,PlantUML |
 | `scribe` | Documentation, domain narrative, and traceability | README/changelog/docs; `SPEC_TO_SYSTEM`; `SYSTEM_TO_DOCS`; `RECONCILE`; domain and research narrative; requirements traceability; as-built and drift review | technical architecture, persistence, formal models, security, QA, UI/UX, governance, or implementation decisions | Documentation and traceability owner | source/project evidence plus needed specialist facts | Mode 1,Mode 2,Mode 3 |
 | `ponytail` | Implementation after design is ready | scoped code edit, bug fix with known owner, minimal safe implementation | architecture, security, DB, governance, or ambiguous ownership | Execution owner | active file slice plus routed specialist guidance | IMPLEMENTATION_PLAN,CODE_REVIEW,QUICK_FIX |
+
+## Optional references
+
+[3D asset engineering](docs/reference/3d-asset-engineering/README.md) provides advisory workflow guidance. Conductor may load it for relevant work. Existing specialists retain decision ownership.
 
 ## Avoid-When Notes
 

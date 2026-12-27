@@ -7,7 +7,7 @@ Define Conductor's minimum safe downstream task packet.
 Include only context required by the selected mode. Do not load full READMEs, governance files, skills, or routing maps without a direct trigger.
 
 ## Standard Prompt Package
-Every assembled prompt must include the following metadata block:
+Include only the fields needed for the selected mode. The standard package can include the following metadata:
 
 - **Task**: The immediate goal to accomplish.
 - **Intent**: What the user ultimately wants (e.g., bug fix, feature, audit).
