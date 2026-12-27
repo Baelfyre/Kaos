@@ -6,13 +6,13 @@
 
 Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STATE.md). Verify live Git and GitHub state before continuing.
 
-## Routing and continuity development handoff
+## v1.14.1 release candidate handoff
 
-- Development branch: `JEO/kaos-proportional-routing-20261227`
-- Baseline: `e753df338a58c4cb17281b63ebfefe3768347cb4` on `main` (published v1.14.0).
-- Scope: proportional routing guidance, reference-only 3D material, bounded Dagger simulations, release and handoff reconciliation, and no explicit Copilot review request.
-- Qualification and the exact candidate SHA are recorded on the development pull request. Verify its live checks and head before continuing.
-- Provider capacity and live dispatcher backpressure remain unqualified. No merge, release, policy activation, or installed-plugin update is authorized by this handoff.
+- Branch: `JEO/kaos-release-v1.14.1-20261227`
+- Baseline: `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`, merged PR #1030.
+- Candidate scope: package parity and release records for routing, reference eligibility, Dagger simulations, and continuity fixes.
+- Verify the candidate PR head and required checks before any transition. Publication, tags, and installed-host refresh require separate authorization.
+- Live provider capacity and dispatcher backpressure remain unqualified.
 
 The following records are historical publication and continuity evidence.
 

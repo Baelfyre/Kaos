@@ -1,8 +1,9 @@
 # Releases
 
-The latest published GitHub source/plugin release is [Kontrolled Kaos v1.13.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.13.0) (immutable release ID `489887567`, exact commit `6708b67be5d4170af535c4c2ab1a5c5421306eab`). The v1.12.3 maintenance candidate was superseded and remains unpublished. The owner-authorized v1.14.0 3D Asset Engineering candidate is pending exact-head qualification.
+The latest published GitHub source/plugin release is [Kontrolled Kaos v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0), release ID `490833846`, exact commit `e753df338a58c4cb17281b63ebfefe3768347cb4`. The v1.14.1 source candidate is pending qualification and publication.
 
-- [v1.14.0 release candidate](../../releases/v1.14.0-3d-asset-engineering-workflow-release-candidate.md) and [readiness evidence](../../validation/V1_14_0_RELEASE_READINESS_EVIDENCE.md): 3D Asset Engineering workflow; candidate status only
+- [v1.14.1 source candidate](../../releases/v1.14.1-routing-continuity-release-candidate.md) and [readiness evidence](../../validation/V1_14_1_RELEASE_READINESS_EVIDENCE.md): qualification pending
+- [v1.14.0 release candidate](../../releases/v1.14.0-3d-asset-engineering-workflow-release-candidate.md) and [readiness evidence](../../validation/V1_14_0_RELEASE_READINESS_EVIDENCE.md): 3D Asset Engineering workflow, historical qualification record
 - [v1.13.0 published release record](../../releases/v1.13.0-technology-stack-catalog-release-candidate.md): Registry catalog access, pinned UI/UX references, and qualification evidence
 - [v1.13.0 GitHub Release](https://github.com/Baelfyre/Kaos/releases/tag/v1.13.0): immutable publication record
 - [v1.12.4 published release record](../../releases/v1.12.4-adaptive-specialist-routing-release-candidate.md)
