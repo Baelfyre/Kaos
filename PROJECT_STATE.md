@@ -10,11 +10,11 @@
 - **v1.14.0 Release Commit:** `e753df338a58c4cb17281b63ebfefe3768347cb4`
 - **v1.14.0 Release Tree:** `bb79df1d8b6d70bf7339a5d227a0f0da4facf004`
 - **v1.14.0 GitHub Release:** `490833846`
-- **Target Release:** Not assigned
-- **Active Phase:** Routing and continuity refinement, development candidate
+- **Target Release:** v1.14.1 source candidate
+- **Active Phase:** v1.14.1 release qualification
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
-- **Release-Candidate Metadata:** No subsequent release candidate assigned
+- **Release-Candidate Metadata:** SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
 - **v1.2.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.3.0 Release State:** `PUBLISHED_VERIFIED`
 - **v1.4.0 Release State:** `PUBLISHED_VERIFIED`
@@ -39,6 +39,10 @@
 - **Historical Control Plane State:** `V1_12_1_PUBLISHED_V1_12_3_SOURCE_CANDIDATE`
 - **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
 - **Policy Activation State:** `NOT_PERFORMED`
+
+## v1.14.1 Routing and Continuity Candidate
+
+PR #1030 merged at `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`. The candidate aligns package versions to 1.14.1. Exact-candidate qualification and publication are pending. See [candidate scope](docs/releases/v1.14.1-routing-continuity-release-candidate.md) and [readiness evidence](docs/validation/V1_14_1_RELEASE_READINESS_EVIDENCE.md).
 
 ## v1.14.0 3D Asset Engineering Workflow Publication
 

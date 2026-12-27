@@ -1,11 +1,20 @@
 # Changelog
 
-## Unreleased: Kontrolled Kaos v1.14.0 3D asset engineering workflow (December 21, 2026)
+## Unreleased: Kontrolled Kaos v1.14.1 routing and continuity
+
+- Route 3D asset engineering guidance as an optional reference and remove its specialist registration and exports. Direct invocation of the former 3D specialist is no longer supported.
+- Clarify proportional routing and targeted checks while preserving required governance and independent review.
+- Avoid explicit Copilot review requests in ordinary development. Required CI and CodeQL remain in force.
+- Reconcile release and handoff metadata and add bounded Dagger and status regression tests.
+- Align package manifests and the host-update contract to 1.14.1. Publication remains pending.
+
+
+## Kontrolled Kaos v1.14.0 3D asset engineering workflow (published December 21, 2026)
 
 - Add the advisory 3D Asset Engineering workflow with deliverable-led stack selection, P0-P7 execution guidance, engineering standards, and validation handoff formats.
 - Keep project-specific contracts authoritative; format requirements apply only when their format or destination is selected.
 - Keep the new workflow reference-only, with no new runtime dependency or dispatch authority.
-- Align all plugin and host package-version surfaces to candidate version 1.14.0. Exact-candidate checks and publication remain pending.
+- Align plugin and host package-version surfaces to 1.14.0. Published as GitHub Release 490833846.
 
 ## Kontrolled Kaos v1.13.0 catalog and UI/UX reference access (published December 20, 2026)
 

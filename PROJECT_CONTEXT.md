@@ -11,7 +11,7 @@ Open-source developer tooling and AI orchestration framework
 
 ## Current Stage
 
-Kontrolled Kaos v1.13.0 remains the latest published GitHub release (immutable release ID 489887567, exact commit 6708b67be5d4170af535c4c2ab1a5c5421306eab). The owner-authorized v1.14.0 source candidate packages the 3D Asset Engineering workflow merged in PR #1028 at exact base b9ee7b33f2cfd8425f3e23cbbbbcdc5f02229404. The feature commit's post-merge governance, validation, and cross-platform checks passed. Compliance Registry PR #47 and Supplemental UI/UX Registry PR #1 are merged, but their 3D additions are not yet active through Kaos's trusted Registry v0.5.0 release or its older pinned 19-reference UI/UX snapshot. Exact version-candidate qualification and publication remain pending. Missing or unverified runtime evidence still fails closed; experimental host-native Scribe and Dagger remain disabled.
+Kontrolled Kaos v1.14.0 is the latest published GitHub release, at `e753df338a58c4cb17281b63ebfefe3768347cb4`. The v1.14.1 source candidate packages the routing and continuity fixes merged in PR #1030 at `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`. Exact-candidate qualification and publication remain pending. Host installation and activation require separate verification.
 
 ## Primary Users
 Developers and maintainers who install Orchestra as a plugin, skill set, or runtime package inside supported or scaffold-only coding hosts.
