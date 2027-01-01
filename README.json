@@ -1817,28 +1817,30 @@
       }
     },
     "supplemental_uiux_reference_registry": {
-      "status": "DRAFT_REFERENCE_SNAPSHOT_PINNED",
-      "purpose": "Give Cloak optional read-only access to category-routed UI/UX, motion, visual composition, and accessibility references without changing project design direction or adding runtime dependencies.",
+      "status": "ADAPTIVE_REFERENCE_CONSUMER",
+      "purpose": "Discover and retrieve task-relevant advisory references from verified exact-commit snapshots without category-specific consumer updates.",
       "command": "uiux-reference",
       "machine_sources": [
         "machine/routing/routes.v1.json",
-        "commands/uiux-reference.md"
+        "commands/uiux-reference.md",
+        "scripts/supplemental_reference.py"
       ],
       "human_sources": [
         "skills/cloak/SKILL.md",
         "docs/project/SUPPLEMENTAL_UI_UX_REGISTRY_INTEGRATION.md"
       ],
       "repository": "Baelfyre/Kaos-Supplemental-UI-UX-Registry",
-      "registry_version": "0.1.0",
       "registry_id": "kaos.supplemental-uiux-reference-registry",
-      "source_commit": "870ed16f48fda416a370db24dbe059b011cf291d",
-      "manifest_sha256": "7ca7377e8b0a122fb6a0ca15b2132c8b31c0d213ab200e56b9a325be5750925f",
-      "reference_count": 19,
       "route": {
         "specialist": "cloak",
         "route_id": "ui-ux-reference"
       },
-      "authority_note": "The pinned source is editable Registry content in DRAFT state, not an immutable trusted release. References are advisory; no floating-branch fallback, compliance obligation, design gate, or dependency adoption is implied."
+      "authority_note": "Automatically refresh owner-repository DRAFT or ADOPTED reference-only snapshots after exact-commit retrieval and hash verification; no compliance, execution or dependency authority.",
+      "manifest_schema": "kaos.supplemental-uiux-registry.manifest.v1",
+      "representations": [
+        "JSON",
+        "TOON"
+      ]
     },
     "specialist_governance_refinement_or_gov_2": {
       "status": "OR_GOV_2_STEWARD_INTENT_AND_CAPACITY_IMPLEMENTED",

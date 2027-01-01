@@ -212,6 +212,8 @@ Generated from canonical Orchestra sources. Indented snapshots are code-only con
     ## Prompt Assembly Principle
     Include only context required by the selected mode. Do not load full READMEs, governance files, skills, or routing maps without a direct trigger.
 
+    For material reference needs, use `scripts/supplemental_reference.py` discovery. Pass only relevant verified advisory references to the owning specialist; skip unrelated work.
+
     ## Standard Prompt Package
     Include only the fields needed for the selected mode. The standard package can include the following metadata:
 
