@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased: Kontrolled Kaos v1.14.1 routing and continuity
+## Unreleased: Kontrolled Kaos v1.15.0 adaptive supplemental reference consumption
 
-- Route 3D asset engineering guidance as an optional reference and remove its specialist registration and exports. Direct invocation of the former 3D specialist is no longer supported.
-- Clarify proportional routing and targeted checks while preserving required governance and independent review.
-- Avoid explicit Copilot review requests in ordinary development. Required CI and CodeQL remain in force.
-- Reconcile release and handoff metadata and add bounded Dagger and status regression tests.
-- Align package manifests and the host-update contract to 1.14.1. Publication remains pending.
+- Dynamically discover current supplemental UI/UX reference categories and retrieve relevant guidance without per-category Kaos updates.
+- Resolve the configured repository branch to an exact commit, verify the manifest and content hashes, preserve incomplete and provenance labels, and return bounded JSON or TOON indexes with full guidance in JSON.
+- Keep reference retrieval read-only and advisory. Task matching occurs locally. Requests identify only the fixed public reference repository and commit. A verified local cache supports offline use and explicit stale status.
+- Include the previously unpublished v1.14.1 routing and continuity candidate changes in this release line. No v1.14.1 GitHub Release was created.
+- Align package manifests and the host-update contract to 1.15.0. Exact-candidate qualification and required release governance remain pending. Owner attribution is recorded, with missing source URLs tracked as traceability metadata gaps.
 
 
 ## Kontrolled Kaos v1.14.0 3D asset engineering workflow (published December 21, 2026)

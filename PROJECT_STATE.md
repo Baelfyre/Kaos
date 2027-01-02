@@ -10,8 +10,8 @@
 - **v1.14.0 Release Commit:** `e753df338a58c4cb17281b63ebfefe3768347cb4`
 - **v1.14.0 Release Tree:** `bb79df1d8b6d70bf7339a5d227a0f0da4facf004`
 - **v1.14.0 GitHub Release:** `490833846`
-- **Target Release:** v1.14.1 source candidate
-- **Active Phase:** v1.14.1 release qualification
+- **Target Release:** v1.15.0 source candidate
+- **Active Phase:** v1.15.0 release candidate qualification and required governance clearance
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
 - **Release-Candidate Metadata:** SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
@@ -40,6 +40,10 @@
 - **MCP State:** `PUBLISHED_V1_6_STABLE_RETAINED_V1_7`
 - **Policy Activation State:** `NOT_PERFORMED`
 
+## v1.15.0 Adaptive Supplemental Reference Consumption Candidate
+
+PR #1032 merged at `8d6f8ad4c6ba203125335a123987c710a73a0d4b`. This source candidate brings dynamically discovered supplemental UI/UX reference categories and verified caching into the package. It also includes the previously unpublished v1.14.1 candidate changes. Prior PR #1033 heads `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` and `99ec73fa7779466df37da6a3b0e4295ecdbf9fed` each passed all nine hosted checks, and the Governor accepted the settled owner Registry authorship attestation on `f4e4cc6` without reopening copyright/authorship inquiry. Versioned v1.15.0 compliance disclosures are recorded in [v1.15.0 privacy and data handling](docs/legal/V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md), [v1.15.0 plugin terms](docs/legal/V1_15_0_PLUGIN_TERMS.md), and [v1.15.0 rights note](docs/releases/v1.15.0-rights-and-compliance-note.md). Fresh exact-head checks, fresh role audits, and final owner release clearance remain pending on the compliance-aligned candidate head. See [candidate scope](docs/releases/v1.15.0-adaptive-supplemental-reference-consumption-release-candidate.md) and [readiness evidence](docs/validation/V1_15_0_RELEASE_READINESS_EVIDENCE.md).
+
 ## v1.14.1 Routing and Continuity Candidate
 
 PR #1030 merged at `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`. The candidate aligns package versions to 1.14.1. Exact-candidate qualification and publication are pending. See [candidate scope](docs/releases/v1.14.1-routing-continuity-release-candidate.md) and [readiness evidence](docs/validation/V1_14_1_RELEASE_READINESS_EVIDENCE.md).
@@ -49,7 +53,6 @@ PR #1030 merged at `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`. The candidate ali
 The 3D Asset Engineering workflow was merged in PR #1028. GitHub Release v1.14.0 was published on December 21, 2026, with tag `v1.14.0` pointing to `e753df338a58c4cb17281b63ebfefe3768347cb4`. The release ID is `490833846`. Earlier candidate evidence remains historical.
 
 Compliance Registry PR #47 and Supplemental UI/UX Registry PR #1 are merged. The Compliance Registry 3D catalog remains DRAFT and REFERENCE_ONLY, outside trusted Registry v0.5.0. Kaos still pins the earlier 19-reference UI/UX snapshot. The published release does not claim either companion source is active in Kaos; see the v1.14.0 release candidate and readiness evidence.
-
 
 ## v1.11.0 Adaptive Assurance and Governance Hardening Publication
 

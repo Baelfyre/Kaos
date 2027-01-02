@@ -6,13 +6,15 @@
 
 Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STATE.md). Verify live Git and GitHub state before continuing.
 
-## v1.14.1 release candidate handoff
+## v1.15.0 release candidate handoff
 
-- Branch: `JEO/kaos-release-v1.14.1-20261227`
-- Baseline: `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`, merged PR #1030.
-- Candidate scope: package parity and release records for routing, reference eligibility, Dagger simulations, and continuity fixes.
-- Verify the candidate PR head and required checks before any transition. Publication, tags, and installed-host refresh require separate authorization.
-- Live provider capacity and dispatcher backpressure remain unqualified.
+- Branch: `JEO/kaos-release-v1.15.0-20270102`
+- Baseline: `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, merged PR #1032.
+- Candidate scope: adaptive supplemental reference discovery, integrity-verified cache retrieval, bounded JSON/TOON views, and package-version alignment.
+- Prior PR #1033 heads `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` and `99ec73fa7779466df37da6a3b0e4295ecdbf9fed` each passed 9/9 hosted checks; fresh exact-head checks, fresh role audits, and final owner release approval remain pending for the compliance-aligned candidate head.
+- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. The settled owner attribution (paraphrased and recalibrated guidance, ChatGPT assistance on most entries, missing URLs tracked as traceability gaps, no top-level LICENSE in the Registry, and unbundled runtime retrieval) was accepted by the Governor on `f4e4cc6` and is preserved without reopening.
+- Versioned v1.15.0 compliance records are prepared in `docs/legal/V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md`, `docs/legal/V1_15_0_PLUGIN_TERMS.md`, and `docs/releases/v1.15.0-rights-and-compliance-note.md`.
+- No tag, GitHub Release, or installed-host update has been performed.
 
 The following records are historical publication and continuity evidence.
 
