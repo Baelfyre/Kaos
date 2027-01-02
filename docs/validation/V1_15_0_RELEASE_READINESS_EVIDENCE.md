@@ -14,8 +14,8 @@
 | Source identity | PR #1032 merged at 8d6f8ad4c6ba203125335a123987c710a73a0d4b | Verified |
 | Feature CI | Nine hosted checks passed on the feature PR candidate; merged-main governance, validation, and cross-platform checks passed | Pass; historical feature evidence |
 | Package-version parity | Thirteen package surfaces and the host-update contract updated to 1.15.0 | Pass |
-| Local release validation | Full runtime and behavior suites passed on content commit `9220386909bd837e27cd5be8950f3f04c15c960a`; all nine hosted checks passed on `a96d56fee494ecad7c21d15bb20140fd90642240`. This final evidence-only update requires targeted local and hosted revalidation. | Pass on `a96d56f`; latest evidence-only head pending revalidation |
-| Exact-candidate hosted CI | PR #1033 at head `a96d56fee494ecad7c21d15bb20140fd90642240` passed all nine reported hosted checks: `governance-check`, `validate`, `runtime-tests`, `native-ubuntu-latest`, `native-windows-latest`, `native-macos-latest`, `Analyze (python)`, `Analyze (actions)`, and `CodeQL`. | Pass on `a96d56f`; evidence-only follow-up requires fresh exact-head checks |
+| Local release validation | Full runtime and behavior suites passed on content commit `9220386909bd837e27cd5be8950f3f04c15c960a`; targeted release-version and host-update tests passed 17 tests; adaptive reference integration passed 9 tests and 5 subtests. Strict governance passed with 0 errors and 0 warnings, and `git diff --check` passed during the final evidence update. | Pass; see commit-bound local results below |
+| Exact-candidate hosted CI | PR #1033 at head `14d5b1429e0bf8bf7b49e993ed752ba7b8eca9c2` passed all nine reported hosted checks: `governance-check`, `validate`, `runtime-tests`, `native-ubuntu-latest`, `native-windows-latest`, `native-macos-latest`, `Analyze (python)`, `Analyze (actions)`, and `CodeQL`. | Pass on `14d5b14` |
 | Registry source identity | Current registry main resolves to dd329238cd41175e5b3452d71459aa6ee5733caa; manifest declares v0.5.0, DRAFT, and REFERENCE_ONLY | Verified |
 | Registry attribution and source links | Owner attests the Registry guidance is their own paraphrased guidance, with source materials used for ideas, and that most entries were rephrased/recalibrated with ChatGPT. No exact per-record count was supplied. Some original source URLs are missing for 18 user-provided excerpt/teaser records, two video records, and one ReUI Pro record. The Registry has no top-level LICENSE file. | Owner attribution recorded; source-link gaps documented |
 | Privacy and data handling | Resolver requests the fixed public registry, matches task text locally, and caches the validated snapshot under the user home directory. No user task text is transmitted by the resolver. | Source facts recorded; governance disposition pending |
@@ -29,7 +29,7 @@
 - Targeted release-version and host-update tests passed 17 tests. Adaptive reference integration passed 9 tests and 5 subtests.
 - `python scripts/governance_check.py --strict` passed with 0 errors and 0 warnings after the attribution update.
 - JSON parsing and `git diff --check` passed after the attribution update.
-- This evidence-record follow-up is documentation-only. The exact-head checks listed above passed on `a96d56f`; targeted local validation and hosted checks must be rerun after this update.
+- The release-evidence correction is documentation-only. Hosted check results above are bound to the stated PR head. A later PR head must be qualified from its own GitHub check results.
 
 ## Candidate and release boundaries
 
