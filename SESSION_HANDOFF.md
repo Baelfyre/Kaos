@@ -11,8 +11,9 @@ Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STA
 - Branch: `JEO/kaos-release-v1.15.0-20270102`
 - Baseline: `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, merged PR #1032.
 - Candidate scope: adaptive supplemental reference discovery, integrity-verified cache retrieval, bounded JSON/TOON views, and package-version alignment.
-- The feature PR checks passed on its candidate. Release-candidate checks remain pending.
-- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. The owner attests that the Registry guidance entries are their own paraphrases and guidance, with sources used for ideas, and that most were rephrased and recalibrated by ChatGPT. Some original source URLs are missing and are tracked as traceability metadata gaps. The Registry has no top-level LICENSE file. These facts do not establish that source wording was copied.
+- Prior PR #1033 heads `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` and `99ec73fa7779466df37da6a3b0e4295ecdbf9fed` each passed 9/9 hosted checks; fresh exact-head checks, fresh role audits, and final owner release approval remain pending for the compliance-aligned candidate head.
+- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. The settled owner attribution (paraphrased and recalibrated guidance, ChatGPT assistance on most entries, missing URLs tracked as traceability gaps, no top-level LICENSE in the Registry, and unbundled runtime retrieval) was accepted by the Governor on `f4e4cc6` and is preserved without reopening.
+- Versioned v1.15.0 compliance records are prepared in `docs/legal/V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md`, `docs/legal/V1_15_0_PLUGIN_TERMS.md`, and `docs/releases/v1.15.0-rights-and-compliance-note.md`.
 - No tag, GitHub Release, or installed-host update has been performed.
 
 The following records are historical publication and continuity evidence.

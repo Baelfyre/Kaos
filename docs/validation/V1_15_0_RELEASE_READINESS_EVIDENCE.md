@@ -1,11 +1,12 @@
 # Kontrolled Kaos v1.15.0 Release Readiness Evidence
 
-- **Status:** Source candidate; public release blocked by Governor compliance disposition; technical validation and Overseer QA pass; owner attribution recorded
+- **Status:** Compliance-aligned source candidate; fresh exact-head hosted CI, fresh role audits, and final owner release decision pending
 - **Candidate version:** 1.15.0
 - **Baseline:** 8d6f8ad4c6ba203125335a123987c710a73a0d4b
 - **Candidate branch:** JEO/kaos-release-v1.15.0-20270102
 - **Candidate record:** [v1.15.0 release candidate](../releases/v1.15.0-adaptive-supplemental-reference-consumption-release-candidate.md)
-- **Owner authorization:** On January 2, 2027, the owner authorized preparation of the version update, release, and local plugin refresh. Publication still requires exact-candidate evidence and required governance clearance.
+- **Compliance and rights records:** [v1.15.0 privacy and data handling](../legal/V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md), [v1.15.0 plugin terms](../legal/V1_15_0_PLUGIN_TERMS.md), and [v1.15.0 rights note](../releases/v1.15.0-rights-and-compliance-note.md)
+- **Owner authorization:** On January 2, 2027, the owner authorized preparation of the version update, release, and local plugin refresh. Publication still requires exact-candidate evidence, cleared governance gates, and any required exact-candidate owner release approval.
 
 ## Evidence and gates
 
@@ -13,43 +14,41 @@
 |---|---|---|
 | Source identity | PR #1032 merged at 8d6f8ad4c6ba203125335a123987c710a73a0d4b | Verified |
 | Feature CI | Nine hosted checks passed on the feature PR candidate; merged-main governance, validation, and cross-platform checks passed | Pass; historical feature evidence |
-| Package-version parity | Thirteen package surfaces and the host-update contract updated to 1.15.0 | Pass |
-| Local release validation | Full runtime and behavior suites passed on content commit `9220386909bd837e27cd5be8950f3f04c15c960a`; targeted release-version and host-update tests passed 17 tests; adaptive reference integration passed 9 tests and 5 subtests. Strict governance passed with 0 errors and 0 warnings, and `git diff --check` passed during the final evidence update. | Pass; see commit-bound local results below |
-| Exact-candidate hosted CI | PR #1033 at head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` passed all nine reported hosted checks: `governance-check`, `validate`, `runtime-tests`, `native-ubuntu-latest`, `native-windows-latest`, `native-macos-latest`, `Analyze (python)`, `Analyze (actions)`, and `CodeQL`. | Pass on `f4e4cc6` |
+| Package-version parity | Thirteen package surfaces and the host-update contract updated to 1.15.0 | Pass (content unchanged since 60735d6) |
+| Local content validation | Full runtime suite (3,965 tests, 77 subtests) and full behavior suite passed on content commit `9220386909bd837e27cd5be8950f3f04c15c960a` | Pass on prior content commit `9220386` (no runtime code changed in later doc commits) |
+| Prior-head hosted CI (`f4e4cc6` and `99ec73f`) | PR #1033 passed 9/9 hosted checks on `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` and completed 9/9 hosted checks (`SUCCESS`) on `99ec73fa7779466df37da6a3b0e4295ecdbf9fed` | Historical prior-head evidence only; superseded by compliance-doc update |
+| Current-head local and hosted validation | Strict governance, stale-reference check, targeted release-version/host-update/adaptive-reference/release-evidence tests, 9/9 hosted checks, and `scripts/validate_release_evidence_review.py` | Required on the newly pushed compliance-aligned candidate head |
 | Registry source identity | Current registry main resolves to dd329238cd41175e5b3452d71459aa6ee5733caa; manifest declares v0.5.0, DRAFT, and REFERENCE_ONLY | Verified |
-| Registry attribution and source links | Owner attests the Registry guidance is their own paraphrased guidance, with source materials used for ideas, and that most entries were rephrased/recalibrated with ChatGPT. No exact per-record count was supplied. Some original source URLs are missing for 18 user-provided excerpt/teaser records, two video records, and one ReUI Pro record. The Registry has no top-level LICENSE file. | Owner attribution recorded; source-link gaps documented |
-| Privacy and data handling | Resolver requests the fixed public registry, matches task text locally, and caches the validated snapshot under the user home directory. No user task text is transmitted by the resolver. The current privacy disclosure remains a draft and is not approved for public release. | Governor `BLOCKED`; human review required |
-| Terms and public disclosure | The current Terms document remains a v1.12.0 draft and is not approved for v1.15.0 public distribution. | Governor `BLOCKED`; human review required |
-| Steward decision | Review tied to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`; business alignment, release scope, requirements, acceptance criteria, and SDLC records accepted | `APPROVED` |
-| Governor decision | Review tied to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`; Registry owner attestation accepted with no new Registry-content IP/copyright issue. Public-release privacy/terms and compliance clearance remain unresolved. | `BLOCKED`; human review required |
-| Overseer QA disposition | Review tied to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`; stale-evidence correction confirmed and all nine current-head checks passed | `PASS` |
-| Arbiter transition decision | Review tied to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`; unresolved Governor block prevents release transition | `BLOCKED` |
-| Tag, GitHub Release, and local plugin refresh | Not performed | Pending |
+| Registry attribution and source links | Owner attests the Registry guidance is their own paraphrased and recalibrated guidance, with source materials used for ideas and ChatGPT assistance on most entries. Missing original URLs (18 user-provided excerpt/teaser records, 2 video records, 1 ReUI Pro record) and no top-level LICENSE file are recorded as traceability metadata gaps, not copying. Governor accepted this attestation on prior head `f4e4cc6`. | Settled; carried forward without reopening |
+| Privacy, data inventory, retention, and third-party disclosure | [V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md](../legal/V1_15_0_PLUGIN_PRIVACY_AND_DATA_HANDLING.md) documents `scripts/supplemental_reference.py` GitHub metadata, local cache (`~/.kaos/references/supplemental-v1.json`, 1-hour TTL refresh eligibility only), existing adaptive/UTM/registry/continuity flows, retention/deletion limits, third-party endpoints, and proportional applicability screen (GDPR/CCPA preserved as `MAY_APPLY_PENDING_OPERATOR_JURISDICTION_FACT`). | Candidate record prepared; fresh exact-head Governor review pending |
+| Terms and public disclosure | [V1_15_0_PLUGIN_TERMS.md](../legal/V1_15_0_PLUGIN_TERMS.md) aligns MIT license (`LICENSE`), product name Kontrolled Kaos, host maturity boundaries, runtime-fetched unbundled Registry boundary, and GitHub Discussions public support. | Candidate record prepared; fresh exact-head Governor and owner adoption pending |
+| Rights carry-forward | [v1.15.0-rights-and-compliance-note.md](../releases/v1.15.0-rights-and-compliance-note.md) confirms zero new runtime dependencies, zero new bundled media/brand assets, and unbundled Registry content since `v1.14.0`, carrying forward v1.12.0 rights records and open historical items without claiming blanket clearance. | Candidate record prepared; fresh exact-head Governor disposition pending |
+| Historical prior-head role dispositions (`f4e4cc6`) | On 2027-01-03 against prior head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`: Steward `APPROVED`; Overseer QA `PASS`; Governor `BLOCKED` (`human_review_required: true`, accepting Registry attestation while flagging v1.12.0 draft privacy/terms); Arbiter `BLOCKED`. | Historical prior-head record only; NOT current-head approval |
+| Current-head role reviews (Steward, Governor, Overseer, Arbiter) | Fresh role reviews and read-only `release-evidence-review` packet bound to the current pushed candidate head | Pending exact final head |
+| Tag, GitHub Release, and local plugin refresh | Not performed (blocked until all exact-head gates and required owner release decision clear) | Pending |
 
-## Exact-candidate governance review record
+## Prior-head governance review record (historical: `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1`)
 
-Role reviews were completed on 2027-01-03 and bound to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` with base `8d6f8ad4c6ba203125335a123987c710a73a0d4b`.
+Role reviews recorded on 2027-01-03 were bound to PR #1033 head `f4e4cc632bb6db1f531b599bf30d8d388ed3dac1` (later committed on `99ec73fa7779466df37da6a3b0e4295ecdbf9fed`) with base `8d6f8ad4c6ba203125335a123987c710a73a0d4b`. They are retained here as prior-head history and do not approve the current compliance-aligned candidate head:
 
-- **Steward — `APPROVED`:** Release objective, scope, requirements, acceptance criteria, and SDLC documentation are sufficient. No Steward-scope findings.
-- **Governor — `BLOCKED`; `human_review_required: true`:** The existing Registry owner attestation is accepted for Registry-content authorship. No new Registry-content IP or copyright issue was identified, and no further owner attestation was requested. Public release remains uncleared because the applicable privacy disclosure and terms documents are drafts and the required public-release compliance disposition is incomplete. See `docs/legal/V1_12_0_PLUGIN_PRIVACY_DISCLOSURE_DRAFT.md`, `docs/legal/V1_12_0_PLUGIN_TERMS_DRAFT.md`, `docs/governance/RELEASE_GATES.md`, and `docs/governance/APP_RELEASE_COMPLIANCE_GATE.md`.
-- **Overseer — QA `PASS`:** The stale-evidence correction is present, all nine current-head hosted checks pass, and no additional QA evidence gap was found. Full local runtime and behavior results remain bound to content commit `9220386909bd837e27cd5be8950f3f04c15c960a`; the Overseer did not rerun them locally.
-- **Arbiter — `BLOCKED`:** Merge, public release, and plugin update must remain stopped while the Governor's compliance block is unresolved. The technical branch and CI state are clean.
+- **Steward (prior head `f4e4cc6`): `APPROVED`** - Release objective, scope, requirements, acceptance criteria, and SDLC documentation sufficient.
+- **Governor (prior head `f4e4cc6`): `BLOCKED`; `human_review_required: true`** - Accepted the owner's Registry attestation with no new Registry-content IP or copyright issue and requested no further owner attestation. Blocked public release because v1.12.0 privacy notice and terms remained drafts and public-release compliance clearance was incomplete.
+- **Overseer (prior head `f4e4cc6`): QA `PASS`** - Stale-evidence correction confirmed and 9/9 hosted checks passed on `f4e4cc6`.
+- **Arbiter (prior head `f4e4cc6`): `BLOCKED`** - Blocked merge, public release, and plugin update while the Governor compliance block remained unresolved.
 
-These are Kaos role-review outputs, not GitHub PR approvals. The GitHub review history was empty at the time of review. The decisions authorize no merge, publication, tag, or local plugin update.
+These are historical Kaos role-review outputs, not GitHub PR approvals, and do not authorize merge, publication, tag, or local plugin update. Fresh role dispositions and exact-head hosted CI results for the compliance-aligned candidate head are recorded in PR #1033 and the exact-head release-evidence review packet without modifying the reviewed commit.
 
 ## Local validation results
 
 - On content commit `9220386909bd837e27cd5be8950f3f04c15c960a`, `python -m pytest tests/runtime -q` passed 3,965 tests and 77 subtests in 895.01 seconds.
-- At the same commit, `python tests/behavior/run_tests.py` passed with exit code 0 and `ORCHESTRA_APPROVED_BASE_SHA=8d6f8ad4c6ba203125335a123987c710a73a0d4b`. Its optional guardrails mode reported `SKIPPED: Guardrails disabled`; the dedicated Dagger guardrail test and guardrail regression checks passed.
-- Targeted release-version and host-update tests passed 17 tests. Adaptive reference integration passed 9 tests and 5 subtests.
-- The final role-review record update passed `git diff --check` and `python scripts/governance_check.py --strict` with 0 errors and 0 warnings.
-- The strict governance run validated `plugin.json` successfully.
-- The release-evidence correction is documentation-only. Hosted check results above are bound to the stated PR head. A later PR head must be qualified from its own GitHub check results.
+- At the same content commit, `python tests/behavior/run_tests.py` passed with exit code 0 and `ORCHESTRA_APPROVED_BASE_SHA=8d6f8ad4c6ba203125335a123987c710a73a0d4b`. Its optional guardrails mode reported `SKIPPED: Guardrails disabled`; the dedicated Dagger guardrail test and guardrail regression checks passed.
+- No runtime code or test behavior has changed since `9220386909bd837e27cd5be8950f3f04c15c960a`; commits after `9220386` are documentation-only.
+- Current compliance-aligned candidate validation (`git diff --check`, `python scripts/governance_check.py --strict`, `python scripts/check_stale_references.py`, targeted runtime and adaptive-reference tests, 9/9 exact-head hosted checks, and `scripts/validate_release_evidence_review.py`) runs against the pushed candidate head.
 
 ## Candidate and release boundaries
 
 The v1.14.1 source version was not published. This candidate advances to v1.15.0 for the new adaptive reference capability and includes the existing v1.14.1 routing and continuity work. Existing distribution and host maturity boundaries remain unchanged.
 
-The dynamic resolver consumes the Registry's guidance snapshot without bundling those records in the Kaos package. The owner attests that the guidance entries are their own paraphrases and synthesis, with sources used for ideas, and that most were rephrased and recalibrated by ChatGPT. Missing original URLs are retained as traceability metadata gaps. No exact record-level count of ChatGPT-rephrased entries is available.
+The dynamic resolver consumes the Registry's guidance snapshot without bundling those records in the Kaos package. The settled Registry authorship attestation and traceability metadata gaps remain preserved as documented above without reopening authorship inquiries.
 
-A successful validator or CI run is evidence only. It does not authorize publication.
+A successful validator or CI run is evidence only. It does not authorize merge or publication.
