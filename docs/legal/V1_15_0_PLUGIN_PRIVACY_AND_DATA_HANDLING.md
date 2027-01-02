@@ -2,10 +2,10 @@
 
 **Status:** `CANDIDATE_DISCLOSURE_FOR_V1_15_0_RELEASE_REVIEW` (documentation and governance disclosure; not legal advice, not self-issued Governor clearance, and not publication authority).
 
-**Product:** Kontrolled Kaos  
-**Repository:** [Baelfyre/Kaos](https://github.com/Baelfyre/Kaos)  
-**Target Release Version:** `1.15.0`  
-**Scope:** Versioned disclosure for the Kontrolled Kaos source/plugin distribution, including the v1.15.0 adaptive supplemental reference resolver (`scripts/supplemental_reference.py`). Historical v1.12.0 records ([v1.12.0 privacy notice draft](V1_12_0_PLUGIN_PRIVACY_DISCLOSURE_DRAFT.md) and [v1.12.1 UTM public GitHub API addendum](V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md)) are preserved as historical artifacts.
+- **Product:** Kontrolled Kaos
+- **Repository:** [Baelfyre/Kaos](https://github.com/Baelfyre/Kaos)
+- **Target Release Version:** `1.15.0`
+- **Scope:** Versioned disclosure for the Kontrolled Kaos source/plugin distribution, including the v1.15.0 adaptive supplemental reference resolver (`scripts/supplemental_reference.py`). Historical v1.12.0 records ([v1.12.0 privacy notice draft](V1_12_0_PLUGIN_PRIVACY_DISCLOSURE_DRAFT.md) and [v1.12.1 UTM public GitHub API addendum](V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md)) are preserved as historical artifacts.
 
 Historical compatibility identifiers remain in local filesystem paths and source APIs (such as `~/.orchestra`, `ORCHESTRA_ADAPTIVE_HOME`, `ORCHESTRA_COMPLIANCE_HOME`, and `conductor@orchestra`). Those identifiers refer to the same Kontrolled Kaos project and do not imply a separate hosted operator.
 
