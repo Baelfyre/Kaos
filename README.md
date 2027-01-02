@@ -21,7 +21,7 @@ Kontrolled Kaos coordinates AI-assisted development across specialists for archi
 
 Kontrolled Kaos is **not an AI model**. It works around compatible coding hosts and does not replace engineering judgment.
 
-**Current published release:** [v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0), release ID 490833846, at `e753df338a58c4cb17281b63ebfefe3768347cb4`. Package version 1.14.1 is a source candidate for routing and continuity fixes. Qualification and publication are pending.
+**Current published release:** [v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0), release ID 490833846, at `e753df338a58c4cb17281b63ebfefe3768347cb4`. Package version 1.15.0 is a source candidate for adaptive supplemental reference consumption. Exact-candidate qualification and registry provenance review are pending.
 
 The [v1.13.0 release record](docs/releases/v1.13.0-technology-stack-catalog-release-candidate.md) covers the trusted read-only Registry catalog and Cloak’s pinned UI/UX reference shelf. The [v1.12.4 release record](docs/releases/v1.12.4-adaptive-specialist-routing-release-candidate.md) covers routing recovery and adaptive specialist concurrency. Saver, Standard, and Extreme are resource preferences, not fixed specialist-count tiers; the explicit concurrency cap is a ceiling sized against independent work and eligible roles. Live provider capacity and automatic 429 backpressure remain unqualified. The [read-only public GitHub API data-handling addendum](docs/legal/V1_12_1_UTM_PUBLIC_GITHUB_API_ADDENDUM.md) describes the metadata requests and local-report boundaries; it does not enable that option automatically.
 
@@ -91,7 +91,7 @@ Release governance uses a proportional [evidence-first relevance, validation, an
 
 ## Latest release
 
-**[Kontrolled Kaos v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0)** is the latest published GitHub release. The v1.14.1 [source candidate](docs/releases/v1.14.1-routing-continuity-release-candidate.md) is pending qualification and publication. See the [release history](docs/reference/releases/README.md) and [changelog](CHANGELOG.md).
+**[Kontrolled Kaos v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0)** is the latest published GitHub release. The v1.15.0 [source candidate](docs/releases/v1.15.0-adaptive-supplemental-reference-consumption-release-candidate.md) is pending exact-candidate qualification and registry provenance review. See the [release history](docs/reference/releases/README.md) and [changelog](CHANGELOG.md).
 
 ## Support
 

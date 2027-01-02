@@ -6,13 +6,14 @@
 
 Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STATE.md). Verify live Git and GitHub state before continuing.
 
-## v1.14.1 release candidate handoff
+## v1.15.0 release candidate handoff
 
-- Branch: `JEO/kaos-release-v1.14.1-20261227`
-- Baseline: `f96985ea0cf8eab674ad2a6acf8eae7e7f490ac8`, merged PR #1030.
-- Candidate scope: package parity and release records for routing, reference eligibility, Dagger simulations, and continuity fixes.
-- Verify the candidate PR head and required checks before any transition. Publication, tags, and installed-host refresh require separate authorization.
-- Live provider capacity and dispatcher backpressure remain unqualified.
+- Branch: `JEO/kaos-release-v1.15.0-20270102`
+- Baseline: `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, merged PR #1032.
+- Candidate scope: adaptive supplemental reference discovery, integrity-verified cache retrieval, bounded JSON/TOON views, and package-version alignment.
+- The feature PR checks passed on its candidate. Release-candidate checks remain pending.
+- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. Its source inventory includes user-provided excerpts and video-derived records, some without original URLs. No top-level LICENSE exists at the current registry commit. Provenance review remains open.
+- No tag, GitHub Release, or installed-host update has been performed.
 
 The following records are historical publication and continuity evidence.
 
