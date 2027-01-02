@@ -11,7 +11,7 @@ Open-source developer tooling and AI orchestration framework
 
 ## Current Stage
 
-Kontrolled Kaos v1.14.0 is the latest published GitHub release, at `e753df338a58c4cb17281b63ebfefe3768347cb4`. The v1.15.0 source candidate packages adaptive supplemental reference consumption merged in PR #1032 at `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, together with the previously unpublished v1.14.1 candidate changes. Exact-candidate qualification and registry provenance review remain pending. Host installation and activation require separate verification.
+Kontrolled Kaos v1.14.0 is the latest published GitHub release, at `e753df338a58c4cb17281b63ebfefe3768347cb4`. The v1.15.0 source candidate packages adaptive supplemental reference consumption merged in PR #1032 at `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, together with the previously unpublished v1.14.1 candidate changes. Exact-candidate qualification and required release governance remain pending. The owner attests that the Registry guidance entries are their paraphrases and own guidance, with sources used for ideas, and that most were rephrased and recalibrated by ChatGPT. Missing source URLs are recorded as traceability gaps. Host installation and activation require separate verification.
 
 ## Primary Users
 Developers and maintainers who install Orchestra as a plugin, skill set, or runtime package inside supported or scaffold-only coding hosts.

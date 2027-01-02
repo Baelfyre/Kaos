@@ -11,7 +11,7 @@
 - **v1.14.0 Release Tree:** `bb79df1d8b6d70bf7339a5d227a0f0da4facf004`
 - **v1.14.0 GitHub Release:** `490833846`
 - **Target Release:** v1.15.0 source candidate
-- **Active Phase:** v1.15.0 release candidate qualification and registry provenance review
+- **Active Phase:** v1.15.0 release candidate qualification and required governance clearance
 - **v1.12 Scope Authorization:** `ORCHESTRA-V112-WU7-IMPLEMENTATION-AUTHORIZATION`
 - **v1.12 JEV Disposition:** `PRESERVED_UNQUALIFIED_FURTHER_QUALIFICATION_AND_INTEGRATION_DEFERRED`
 - **Release-Candidate Metadata:** SOURCE_CANDIDATE_PENDING_EXACT_HEAD_QUALIFICATION
@@ -42,7 +42,7 @@
 
 ## v1.15.0 Adaptive Supplemental Reference Consumption Candidate
 
-PR #1032 merged at `8d6f8ad4c6ba203125335a123987c710a73a0d4b`. This source candidate brings dynamically discovered supplemental UI/UX reference categories and verified caching into the package. It also includes the previously unpublished v1.14.1 candidate changes. Exact-head checks and registry provenance review remain pending. See [candidate scope](docs/releases/v1.15.0-adaptive-supplemental-reference-consumption-release-candidate.md) and [readiness evidence](docs/validation/V1_15_0_RELEASE_READINESS_EVIDENCE.md).
+PR #1032 merged at `8d6f8ad4c6ba203125335a123987c710a73a0d4b`. This source candidate brings dynamically discovered supplemental UI/UX reference categories and verified caching into the package. It also includes the previously unpublished v1.14.1 candidate changes. Exact-candidate checks and required governance decisions remain pending. The owner attests that the Registry guidance entries are their paraphrases and own guidance, with sources used for ideas, and that most were rephrased and recalibrated by ChatGPT. Missing source URLs are traceability metadata gaps. See [candidate scope](docs/releases/v1.15.0-adaptive-supplemental-reference-consumption-release-candidate.md) and [readiness evidence](docs/validation/V1_15_0_RELEASE_READINESS_EVIDENCE.md).
 
 ## v1.14.1 Routing and Continuity Candidate
 

@@ -12,7 +12,7 @@ Current release and project state are recorded in [PROJECT_STATE.md](PROJECT_STA
 - Baseline: `8d6f8ad4c6ba203125335a123987c710a73a0d4b`, merged PR #1032.
 - Candidate scope: adaptive supplemental reference discovery, integrity-verified cache retrieval, bounded JSON/TOON views, and package-version alignment.
 - The feature PR checks passed on its candidate. Release-candidate checks remain pending.
-- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. Its source inventory includes user-provided excerpts and video-derived records, some without original URLs. No top-level LICENSE exists at the current registry commit. Provenance review remains open.
+- Registry v0.5.0 is marked DRAFT and REFERENCE_ONLY. The owner attests that the Registry guidance entries are their own paraphrases and guidance, with sources used for ideas, and that most were rephrased and recalibrated by ChatGPT. Some original source URLs are missing and are tracked as traceability metadata gaps. The Registry has no top-level LICENSE file. These facts do not establish that source wording was copied.
 - No tag, GitHub Release, or installed-host update has been performed.
 
 The following records are historical publication and continuity evidence.

@@ -4,7 +4,7 @@ Kontrolled Kaos, the AI-Assisted Development Framework, can be installed through
 
 ## Release Status
 
-The latest verified published GitHub source/plugin release is [Kontrolled Kaos v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0), release ID `490833846`, at commit `e753df338a58c4cb17281b63ebfefe3768347cb4`. Use the published tag for reproducible installation. The v1.15.0 source candidate is not yet published and remains pending exact-candidate qualification and registry provenance review. See [host compatibility](COMPATIBILITY.md) for supported and scaffold-only surfaces.
+The latest verified published GitHub source/plugin release is [Kontrolled Kaos v1.14.0](https://github.com/Baelfyre/Kaos/releases/tag/v1.14.0), release ID `490833846`, at commit `e753df338a58c4cb17281b63ebfefe3768347cb4`. Use the published tag for reproducible installation. The v1.15.0 source candidate is not yet published and remains pending exact-candidate qualification and required governance decisions. Owner attribution is recorded, with missing source URLs tracked as traceability metadata gaps. See [host compatibility](COMPATIBILITY.md) for supported and scaffold-only surfaces.
 
 Packaging and version parity do not imply live activation on every host. In particular, Claude Code source packaging was validated, but interactive operation was not independently verified in the release evidence.
 
