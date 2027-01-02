@@ -116,6 +116,7 @@ def main():
         {"Name": "test_router_contracts.py", "Path": "tests/behavior/test_router_contracts.py"},
         {"Name": "test_codex_export_portable_references.py", "Path": "tests/behavior/test_codex_export_portable_references.py"},
         {"Name": "test_cloak_specialist_knowledge.py", "Path": "tests/behavior/test_cloak_specialist_knowledge.py"},
+        {"Name": "test_supplemental_uiux_registry_integration.py", "Path": "tests/behavior/test_supplemental_uiux_registry_integration.py"},
         {"Name": "test_dagger_specialist_knowledge.py", "Path": "tests/behavior/test_dagger_specialist_knowledge.py"},
         {"Name": "test_chronicler_specialist_knowledge.py", "Path": "tests/behavior/test_chronicler_specialist_knowledge.py"},
         {"Name": "test_overseer_specialist_knowledge.py", "Path": "tests/behavior/test_overseer_specialist_knowledge.py"},
